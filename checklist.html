@@ -70,9 +70,14 @@
           <option value="ABSENT">Unchecked (Absent)</option>
         </select>
 
-        <button id="btn-open-print-dialog" class="btn btn-primary btn-sm">
+        <button id="btn-open-upload-dialog" class="btn btn-primary btn-sm" style="background: #059669; border-color: #059669;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          Upload / Add Student Data
+        </button>
+
+        <button id="btn-open-print-dialog" class="btn btn-outline btn-sm">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-          Print Checklist Options
+          Print Checklist
         </button>
       </div>
 
@@ -101,6 +106,68 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Interactive Student Data Upload Modal -->
+    <div id="upload-student-modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.8); z-index: 2000; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;">
+      <div style="background: #ffffff; border-radius: 12px; max-width: 520px; width: 100%; padding: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <h3 style="font-weight: 800; color: #1e3a8a; display: flex; align-items: center; gap: 6px;">📥 Upload & Add Student Data</h3>
+          <button onclick="document.getElementById('upload-student-modal').style.display='none'" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b;">✕</button>
+        </div>
+
+        <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 14px;">
+          Choose any of the 4 flexible options below to populate student attendance records in Firestore:
+        </p>
+
+        <!-- Mode 1: CSV File Upload -->
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+          <strong style="font-size: 0.88rem; color: #1e293b; display: block; margin-bottom: 4px;">1. 📁 Upload CSV File</strong>
+          <span style="font-size: 0.75rem; color: #64748b;">CSV Format: <code>Name, Enrollment No, Department</code></span>
+          <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+            <input type="file" id="modal-csv-file" accept=".csv" class="form-input" style="flex: 1; min-width: 180px;" />
+            <button id="btn-modal-upload-csv" class="btn btn-primary btn-sm" style="background: #059669; border-color: #059669;">Import CSV</button>
+          </div>
+        </div>
+
+        <!-- Mode 2: Single Student Manual Add -->
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+          <strong style="font-size: 0.88rem; color: #1e293b; display: block; margin-bottom: 6px;">2. ➕ Add Single Student</strong>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 8px;">
+            <input type="text" id="manual-student-name" class="form-input" placeholder="Student Name..." />
+            <input type="text" id="manual-student-enroll" class="form-input" placeholder="Enrollment No..." />
+            <select id="manual-student-dept" class="form-select">
+              <option value="Computer">Computer</option>
+              <option value="Mechanical">Mechanical</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Civil">Civil</option>
+              <option value="Robotics">Robotics</option>
+            </select>
+          </div>
+          <button id="btn-manual-add-student" class="btn btn-outline btn-sm btn-block">Add Student Record</button>
+        </div>
+
+        <!-- Mode 3: Copy-Paste Bulk Text -->
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+          <strong style="font-size: 0.88rem; color: #1e293b; display: block; margin-bottom: 4px;">3. 📋 Copy-Paste Excel / Text Rows</strong>
+          <textarea id="paste-text-input" class="form-input" rows="3" placeholder="Paste lines like:&#10;Aarav Sharma, EN2026001, Computer&#10;Siddhi Shinde, EN2026002, Mechanical" style="width: 100%; font-size: 0.8rem; font-family: monospace;"></textarea>
+          <button id="btn-import-pasted-text" class="btn btn-outline btn-sm btn-block" style="margin-top: 6px;">Import Pasted Lines</button>
+        </div>
+
+        <!-- Mode 4: 1-Click Sample Seed -->
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px; border-radius: 8px; margin-bottom: 12px;">
+          <div>
+            <strong style="font-size: 0.85rem; color: #1e3a8a;">4. 🎲 Quick Demo Data</strong>
+            <span style="font-size: 0.75rem; color: #3b82f6; display: block;">Load 10 sample student records instantly</span>
+          </div>
+          <button id="btn-seed-sample-modal" class="btn btn-primary btn-sm" style="white-space: nowrap;">Load 10 Sample Students</button>
+        </div>
+
+        <div id="modal-upload-status" style="margin-bottom: 12px; font-size: 0.82rem; font-weight: 700; text-align: center;"></div>
+
+        <button class="btn btn-sm btn-outline btn-block" onclick="document.getElementById('upload-student-modal').style.display='none'">Close Window</button>
       </div>
     </div>
 
@@ -139,7 +206,7 @@
   <script type="module">
     import { guardPageAccess } from "./auth.js";
     import { db } from "./firebase-config.js";
-    import { collection, doc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+    import { collection, doc, setDoc, updateDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
     // Guard Page Access for Authorized Roles
     guardPageAccess(["Attendance", "Grievance", "Main Admin", "Semi-Admin", "Manager", "Monitor"]);
@@ -179,7 +246,16 @@
       document.getElementById("counter-badge").textContent = `${totalPresent} / ${allStudents.length} Present`;
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 16px;">No student records found. Add records via CSV in Admin Dashboard.</td></tr>`;
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: #64748b; padding: 24px;">
+              <div style="font-size: 1.1rem; font-weight: 700; color: #1e293b; margin-bottom: 6px;">No student records found</div>
+              <p style="font-size: 0.82rem; margin-bottom: 12px;">Upload CSV file, paste student rows, or add individual student records.</p>
+              <button onclick="document.getElementById('upload-student-modal').style.display='flex'" class="btn btn-primary btn-sm" style="background: #059669; border-color: #059669;">
+                📥 Open Data Upload Portal
+              </button>
+            </td>
+          </tr>`;
         return;
       }
 
@@ -221,8 +297,131 @@
     document.getElementById("filter-dept").addEventListener("change", renderAttendanceTable);
     document.getElementById("filter-status").addEventListener("change", renderAttendanceTable);
 
+    // Open Upload Modal
+    document.getElementById("btn-open-upload-dialog").addEventListener("click", () => {
+      document.getElementById("upload-student-modal").style.display = "flex";
+    });
+
     document.getElementById("btn-open-print-dialog").addEventListener("click", () => {
       document.getElementById("print-choice-modal").style.display = "flex";
+    });
+
+    // Helper for saving batch students to Firestore
+    async function saveBatchStudents(studentArray, statusDiv) {
+      statusDiv.textContent = "Uploading data to Firestore...";
+      statusDiv.style.color = "#2563eb";
+      try {
+        const batch = writeBatch(db);
+        let count = 0;
+        studentArray.forEach((s, i) => {
+          if (s.name && s.enrollmentNo) {
+            const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
+            const ref = doc(db, "students", docId);
+            batch.set(ref, {
+              name: s.name,
+              enrollmentNo: s.enrollmentNo,
+              department: s.department || "Robotics",
+              present: false,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+            count++;
+          }
+        });
+        await batch.commit();
+        statusDiv.textContent = `✓ Successfully saved ${count} student records!`;
+        statusDiv.style.color = "#059669";
+      } catch (err) {
+        statusDiv.textContent = `Upload Error: ${err.message}`;
+        statusDiv.style.color = "#dc2626";
+      }
+    }
+
+    // Modal Mode 1: CSV File Upload
+    document.getElementById("btn-modal-upload-csv").addEventListener("click", () => {
+      const fileInput = document.getElementById("modal-csv-file");
+      const statusDiv = document.getElementById("modal-upload-status");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Please select a CSV file first.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const text = e.target.result;
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+        const parsed = [];
+        lines.forEach((line, index) => {
+          if (index === 0 && line.toLowerCase().includes("name")) return;
+          const parts = line.split(",").map(p => p.trim());
+          if (parts.length >= 2) {
+            parsed.push({ name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" });
+          }
+        });
+        await saveBatchStudents(parsed, statusDiv);
+      };
+      reader.readAsText(file);
+    });
+
+    // Modal Mode 2: Single Student Manual Add
+    document.getElementById("btn-manual-add-student").addEventListener("click", async () => {
+      const name = document.getElementById("manual-student-name").value.trim();
+      const enroll = document.getElementById("manual-student-enroll").value.trim();
+      const dept = document.getElementById("manual-student-dept").value;
+      const statusDiv = document.getElementById("modal-upload-status");
+
+      if (!name || !enroll) {
+        alert("Please enter both Student Name and Enrollment No.");
+        return;
+      }
+
+      await saveBatchStudents([{ name, enrollmentNo: enroll, department: dept }], statusDiv);
+      document.getElementById("manual-student-name").value = "";
+      document.getElementById("manual-student-enroll").value = "";
+    });
+
+    // Modal Mode 3: Copy-Paste Bulk Text
+    document.getElementById("btn-import-pasted-text").addEventListener("click", async () => {
+      const rawText = document.getElementById("paste-text-input").value.trim();
+      const statusDiv = document.getElementById("modal-upload-status");
+      if (!rawText) {
+        alert("Please paste text rows first.");
+        return;
+      }
+
+      const lines = rawText.split(/\r?\n/).filter(line => line.trim() !== "");
+      const parsed = [];
+      lines.forEach((line) => {
+        const parts = line.split(",").map(p => p.trim());
+        if (parts.length >= 2) {
+          parsed.push({ name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" });
+        }
+      });
+
+      if (parsed.length === 0) {
+        alert("Could not parse any valid student lines. Format: Name, Enrollment No, Dept");
+        return;
+      }
+
+      await saveBatchStudents(parsed, statusDiv);
+      document.getElementById("paste-text-input").value = "";
+    });
+
+    // Modal Mode 4: Sample Seed Data
+    document.getElementById("btn-seed-sample-modal").addEventListener("click", async () => {
+      const statusDiv = document.getElementById("modal-upload-status");
+      const sampleStudents = [
+        { name: "Aarav Sharma", enrollmentNo: "EN2026001", department: "Computer" },
+        { name: "Ananya Patel", enrollmentNo: "EN2026002", department: "Mechanical" },
+        { name: "Rohan Deshmukh", enrollmentNo: "EN2026003", department: "Electrical" },
+        { name: "Siddhi Shinde", enrollmentNo: "EN2026004", department: "Computer" },
+        { name: "Aditya Jadhav", enrollmentNo: "EN2026005", department: "Civil" },
+        { name: "Tanvi Sawant", enrollmentNo: "EN2026006", department: "Robotics" },
+        { name: "Yash Kulkarni", enrollmentNo: "EN2026007", department: "Mechanical" },
+        { name: "Ishika Mane", enrollmentNo: "EN2026008", department: "Electrical" },
+        { name: "Pranav Joshi", enrollmentNo: "EN2026009", department: "Computer" },
+        { name: "Neha Pawar", enrollmentNo: "EN2026010", department: "Robotics" }
+      ];
+      await saveBatchStudents(sampleStudents, statusDiv);
     });
 
     window.triggerPrintSheet = function(filterChoice) {

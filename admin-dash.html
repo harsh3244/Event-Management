@@ -112,22 +112,55 @@
       </div>
     </div>
 
-    <!-- CSV Bulk Import Card -->
+    <!-- Multi-Mode Student Data Upload Card -->
     <div class="card">
       <div class="card-title">
-        <span>📥 Bulk Import Student Data (CSV)</span>
-        <span class="badge badge-info">Admin Tool</span>
+        <span>📥 Bulk Import & Upload Student Data</span>
+        <span class="badge badge-info">Admin & Roster Tool</span>
       </div>
       <p class="card-subtitle">
-        Upload a CSV file containing student records formatted as: <code>Name, Enrollment No, Department</code>
+        Populate student attendance roster records in Firestore using CSV files, single entries, or raw text.
       </p>
 
-      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;">
-        <input type="file" id="csv-file-input" accept=".csv" class="form-input" style="max-width: 280px;" />
-        <button id="btn-import-csv" class="btn btn-primary btn-sm">Import CSV to Firestore</button>
-        <button id="btn-seed-sample" class="btn btn-outline btn-sm">Load Sample 10 Students</button>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 12px;">
+        <!-- Option A: CSV Upload -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
+          <strong style="font-size: 0.85rem; color: #1e293b; display: block; margin-bottom: 6px;">1. 📁 CSV File Upload</strong>
+          <input type="file" id="csv-file-input" accept=".csv" class="form-input" style="width: 100%; margin-bottom: 6px;" />
+          <button id="btn-import-csv" class="btn btn-primary btn-sm btn-block" style="background: #059669; border-color: #059669;">Import CSV File</button>
+        </div>
+
+        <!-- Option B: Manual Single Student -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
+          <strong style="font-size: 0.85rem; color: #1e293b; display: block; margin-bottom: 6px;">2. ➕ Add Single Student</strong>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px;">
+            <input type="text" id="admin-add-name" class="form-input" placeholder="Student Full Name..." />
+            <input type="text" id="admin-add-enroll" class="form-input" placeholder="Enrollment No..." />
+            <select id="admin-add-dept" class="form-select">
+              <option value="Computer">Computer</option>
+              <option value="Mechanical">Mechanical</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Civil">Civil</option>
+              <option value="Robotics">Robotics</option>
+            </select>
+          </div>
+          <button id="btn-admin-add-single" class="btn btn-outline btn-sm btn-block">Add Student Record</button>
+        </div>
       </div>
-      <div id="csv-import-status" style="font-size: 0.8rem; font-weight: 700;"></div>
+
+      <!-- Option C: Copy-Paste Text & Sample Data -->
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+        <div style="flex: 1; min-width: 220px;">
+          <strong style="font-size: 0.85rem; color: #1e293b; display: block; margin-bottom: 4px;">3. 📋 Copy-Paste Excel / Text Rows</strong>
+          <input type="text" id="admin-paste-text" class="form-input" placeholder="Paste: Aarav Sharma, EN2026001, Computer" style="width: 100%;" />
+        </div>
+        <div style="display: flex; gap: 6px; margin-top: 14px;">
+          <button id="btn-admin-import-pasted" class="btn btn-primary btn-sm">Import Text</button>
+          <button id="btn-seed-sample" class="btn btn-outline btn-sm">Load 10 Sample Students</button>
+        </div>
+      </div>
+
+      <div id="csv-import-status" style="font-size: 0.82rem; font-weight: 700;"></div>
     </div>
 
   </main>
@@ -338,8 +371,79 @@
       reader.readAsText(file);
     });
 
+    // Helper batch save function for Admin Dash
+    async function adminSaveBatch(studentArray, statusDiv) {
+      statusDiv.textContent = "Processing student import...";
+      statusDiv.style.color = "#2563eb";
+      try {
+        const batch = writeBatch(db);
+        let count = 0;
+        studentArray.forEach((s, i) => {
+          if (s.name && s.enrollmentNo) {
+            const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
+            const ref = doc(db, "students", docId);
+            batch.set(ref, {
+              name: s.name,
+              enrollmentNo: s.enrollmentNo,
+              department: s.department || "Robotics",
+              present: false,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+            count++;
+          }
+        });
+        await batch.commit();
+        statusDiv.textContent = `✓ Successfully saved ${count} student records to Firestore!`;
+        statusDiv.style.color = "#059669";
+      } catch (err) {
+        statusDiv.textContent = `Import Error: ${err.message}`;
+        statusDiv.style.color = "#dc2626";
+      }
+    }
+
+    // Single Student Add
+    document.getElementById("btn-admin-add-single").addEventListener("click", async () => {
+      const name = document.getElementById("admin-add-name").value.trim();
+      const enroll = document.getElementById("admin-add-enroll").value.trim();
+      const dept = document.getElementById("admin-add-dept").value;
+      const statusDiv = document.getElementById("csv-import-status");
+
+      if (!name || !enroll) {
+        alert("Please enter Student Name and Enrollment No.");
+        return;
+      }
+      await adminSaveBatch([{ name, enrollmentNo: enroll, department: dept }], statusDiv);
+      document.getElementById("admin-add-name").value = "";
+      document.getElementById("admin-add-enroll").value = "";
+    });
+
+    // Copy-Paste Text Import
+    document.getElementById("btn-admin-import-pasted").addEventListener("click", async () => {
+      const rawText = document.getElementById("admin-paste-text").value.trim();
+      const statusDiv = document.getElementById("csv-import-status");
+      if (!rawText) {
+        alert("Please paste text row first.");
+        return;
+      }
+      const lines = rawText.split(/\r?\n/).filter(line => line.trim() !== "");
+      const parsed = [];
+      lines.forEach((line) => {
+        const parts = line.split(",").map(p => p.trim());
+        if (parts.length >= 2) {
+          parsed.push({ name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" });
+        }
+      });
+      if (parsed.length === 0) {
+        alert("Could not parse valid lines. Format: Name, Enrollment No, Dept");
+        return;
+      }
+      await adminSaveBatch(parsed, statusDiv);
+      document.getElementById("admin-paste-text").value = "";
+    });
+
     // Sample Seed Data Loader
     document.getElementById("btn-seed-sample").addEventListener("click", async () => {
+      const statusDiv = document.getElementById("csv-import-status");
       const sampleStudents = [
         { name: "Aarav Sharma", enrollmentNo: "EN2026001", department: "Computer" },
         { name: "Ananya Patel", enrollmentNo: "EN2026002", department: "Mechanical" },
@@ -352,19 +456,7 @@
         { name: "Pranav Joshi", enrollmentNo: "EN2026009", department: "Computer" },
         { name: "Neha Pawar", enrollmentNo: "EN2026010", department: "Robotics" }
       ];
-
-      const batch = writeBatch(db);
-      sampleStudents.forEach(s => {
-        const ref = doc(db, "students", s.enrollmentNo);
-        batch.set(ref, {
-          ...s,
-          present: false,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      });
-
-      await batch.commit();
-      alert("Loaded 10 Sample Student records into Firestore!");
+      await adminSaveBatch(sampleStudents, statusDiv);
     });
   </script>
 
