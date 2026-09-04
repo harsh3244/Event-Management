@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CET Lab Interactive Venue Map | College Event</title>
+    <meta name="description" content="Interactive venue map for the college event with floor-by-floor navigation to the CET Lab.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-page: #0f172a;
+            --card-bg: #ffffff;
+            --wall-color: #1e3a8a;
+            --wall-thick: 6;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --accent-blue: #2563eb;
+            --accent-light-blue: #eff6ff;
+            --accent-green: #059669;
+            --accent-green-bg: #f0fdf4;
+            --path-red: #ef4444;
+            --path-glow: rgba(239, 68, 68, 0.4);
+            --road-bg: #334155;
+            --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 20px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.2);
+            --radius-main: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+        }
+
+        header {
+            text-align: center;
+            margin-top: 10px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        .header-title-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 6px;
+        }
+
+        .event-badge {
+            background: linear-gradient(90deg, #2563eb, #3b82f6);
+            color: white;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            border-radius: 20px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+        }
+
+        p.subtitle {
+            font-size: 1rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        /* App Container Layout */
+        .app-container {
+            width: 100%;
+            max-width: 1150px;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .app-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Controls Panel */
+        .top-bar {
+            background: #ffffff;
+            border-radius: var(--radius-main);
+            padding: 14px 20px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .floor-switcher {
+            display: flex;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+            gap: 4px;
+        }
+
+        .floor-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            padding: 8px 18px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .floor-btn.active {
+            background: var(--accent-blue);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .floor-btn:hover:not(.active) {
+            background: #e2e8f0;
+            color: var(--text-dark);
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 200px;
+            max-width: 320px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 8px 14px 8px 36px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            color: var(--text-dark);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            fill: #94a3b8;
+        }
+
+        /* Map Canvas Outer Card */
+        .map-card {
+            background: #ffffff;
+            border-radius: var(--radius-main);
+            padding: 16px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .map-viewport {
+            width: 100%;
+            aspect-ratio: 16 / 10.5;
+            min-height: 420px;
+            position: relative;
+            background: #fafafa;
+            border-radius: 12px;
+            border: 2px solid #e2e8f0;
+            overflow: hidden;
+        }
+
+        .floor-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            transform: scale(0.98);
+        }
+
+        .floor-layer.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+        }
+
+        svg.map-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* SVG Floor Map Styles */
+        .wall {
+            stroke: var(--wall-color);
+            stroke-width: 5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+        }
+
+        .wall-thin {
+            stroke: var(--wall-color);
+            stroke-width: 3;
+            fill: none;
+        }
+
+        .room-bg {
+            fill: #f8fafc;
+            stroke: var(--wall-color);
+            stroke-width: 3;
+            transition: fill 0.2s ease, stroke 0.2s ease;
+        }
+
+        .room-bg:hover {
+            fill: #f1f5f9;
+        }
+
+        .road-area {
+            fill: var(--road-bg);
+        }
+
+        .road-line {
+            stroke: #fbbf24;
+            stroke-width: 2.5;
+            stroke-dasharray: 12 10;
+        }
+
+        .courtyard-area {
+            fill: #f0fdf4;
+            stroke: #86efac;
+            stroke-width: 2;
+            stroke-dasharray: 6 6;
+        }
+
+        /* CET Lab Special Highlight */
+        .cet-lab-box {
+            fill: #eff6ff;
+            stroke: #2563eb;
+            stroke-width: 4;
+            filter: drop-shadow(0 0 10px rgba(37, 99, 235, 0.25));
+            animation: cet-pulse 3s infinite ease-in-out;
+        }
+
+        @keyframes cet-pulse {
+            0%, 100% {
+                stroke: #2563eb;
+                box-shadow: 0 0 0 rgba(37, 99, 235, 0.4);
+            }
+            50% {
+                stroke: #3b82f6;
+                filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.45));
+            }
+        }
+
+        /* Dynamic Route Path Styling */
+        .route-path {
+            fill: none;
+            stroke: var(--path-red);
+            stroke-width: 4;
+            stroke-dasharray: 8 6;
+            stroke-linecap: round;
+            animation: dash-flow 20s linear infinite;
+            filter: drop-shadow(0 2px 4px var(--path-glow));
+        }
+
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -400;
+            }
+        }
+
+        .arrow-head {
+            fill: var(--path-red);
+        }
+
+        /* Clickable Hotspots */
+        .hotspot-interactive {
+            cursor: pointer;
+        }
+
+        .hotspot-interactive:hover .stair-box {
+            fill: #dbeafe !important;
+            stroke: #2563eb !important;
+        }
+
+        .hotspot-interactive:hover .stair-text {
+            fill: #1e40af !important;
+            font-weight: 800;
+        }
+
+        .pulse-badge {
+            animation: badge-bounce 1.8s infinite alternate ease-in-out;
+        }
+
+        @keyframes badge-bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-4px); }
+        }
+
+        /* Labels & SVG Typography */
+        .svg-label {
+            font-size: 13px;
+            font-weight: 700;
+            fill: var(--text-dark);
+            text-anchor: middle;
+            dominant-baseline: middle;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        .svg-label-sub {
+            font-size: 11px;
+            font-weight: 600;
+            fill: var(--text-muted);
+            text-anchor: middle;
+            dominant-baseline: middle;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        .svg-label-road {
+            font-size: 14px;
+            font-weight: 800;
+            fill: #94a3b8;
+            letter-spacing: 3px;
+            text-anchor: middle;
+            user-select: none;
+        }
+
+        .svg-label-cet {
+            font-size: 16px;
+            font-weight: 800;
+            fill: #1e40af;
+            letter-spacing: 0.5px;
+            text-anchor: middle;
+        }
+
+        /* Sidebar Info & Guidance */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card {
+            background: #ffffff;
+            color: var(--text-dark);
+            border-radius: var(--radius-main);
+            padding: 18px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h2 {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--text-dark);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        /* Step List */
+        .step-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #334155;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border-left: 3px solid #cbd5e1;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .step-item.active {
+            background: #eff6ff;
+            border-left-color: var(--accent-blue);
+            color: #1e40af;
+            font-weight: 700;
+        }
+
+        .step-item:hover:not(.active) {
+            background: #f1f5f9;
+        }
+
+        .step-num {
+            background: #e2e8f0;
+            color: #475569;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .step-item.active .step-num {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        /* Legend */
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 0.8rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .legend-line {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        /* Floating Info Drawer / Modal */
+        .room-modal {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #ffffff;
+            color: var(--text-dark);
+            border-radius: 16px;
+            padding: 18px 22px;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.25);
+            max-width: 320px;
+            width: calc(100% - 48px);
+            z-index: 100;
+            transform: translateY(120%);
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 2px solid #e2e8f0;
+        }
+
+        .room-modal.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .room-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .room-modal-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #1e3a8a;
+        }
+
+        .room-modal-close {
+            background: #f1f5f9;
+            border: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            font-weight: 800;
+            color: #64748b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .room-modal-body {
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.4;
+        }
+
+        /* Responsive tweaks */
+        @media (max-width: 640px) {
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .top-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                max-width: 100%;
+            }
+
+            .map-viewport {
+                min-height: 340px;
+            }
+
+            .svg-label {
+                font-size: 10px;
+            }
+            .svg-label-sub {
+                font-size: 8px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="header-title-container">
+            <span class="event-badge">Annual Tech Symposium</span>
+        </div>
+        <h1>CET Lab Interactive Venue Map</h1>
+        <p class="subtitle">Follow the directional route markers to navigate to the CET Lab</p>
+    </header>
+
+    <div class="app-container">
+        <!-- Main Map Area -->
+        <div class="map-card">
+            <!-- Navigation Header & Controls -->
+            <div class="top-bar" style="width: 100%;">
+                <div class="floor-switcher">
+                    <button class="floor-btn active" id="btn-ground" onclick="switchFloor('ground')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+                        Ground Floor
+                    </button>
+                    <button class="floor-btn" id="btn-second" onclick="switchFloor('second')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                        View Second Floor
+                    </button>
+                </div>
+
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24"><path d="M21.71 20.29l-5.4-5.39A8 8 0 1 0 15 16.3l5.39 5.39a1 1 0 0 0 1.42 0 1 1 0 0 0 0-1.4remzM10 16a6 6 0 1 1 6-6 6 6 0 0 1-6 6z"/></svg>
+                    <input type="text" id="search-input" placeholder="Search room (e.g. CET Lab, Canteen)..." onkeyup="handleSearch()">
+                </div>
+            </div>
+
+            <!-- SVG Map Canvas -->
+            <div class="map-viewport">
+                <!-- ==================== GROUND FLOOR SVG ==================== -->
+                <div class="floor-layer active" id="layer-ground">
+                    <svg class="map-svg" viewBox="0 0 1000 650" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <!-- Arrowhead marker definition -->
+                            <marker id="arrow-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head" />
+                            </marker>
+                            <!-- Drop shadow filter -->
+                            <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+                                <feDropShadow dx="2" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.15"/>
+                            </filter>
+                        </defs>
+
+                        <!-- Outside Area: Road on Far Left -->
+                        <rect x="0" y="0" width="110" height="650" class="road-area" />
+                        <line x1="55" y1="0" x2="55" y2="650" class="road-line" />
+                        <text x="55" y="325" class="svg-label-road" transform="rotate(-90, 55, 325)">ROAD</text>
+
+                        <!-- Main Gate Entrance -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Gate', 'Ground Floor Entrance', 'Primary entrance from the main road into the campus complex.')">
+                            <rect x="105" y="270" width="16" height="110" fill="#fbbf24" rx="4" />
+                            <text x="135" y="325" class="svg-label" style="text-anchor: start; fill: #d97706; font-weight: 800;">MAIN GATE</text>
+                            <!-- Gate Entrance Arch Indicator -->
+                            <path d="M 110 290 L 140 290" stroke="#d97706" stroke-width="3" stroke-dasharray="3 3"/>
+                        </g>
+
+                        <!-- Main Building Perimeter Outer Wall -->
+                        <rect x="180" y="40" width="760" height="570" fill="#ffffff" stroke="var(--wall-color)" stroke-width="6" rx="12" filter="url(#shadow)"/>
+
+                        <!-- Central Open Ground / Courtyard -->
+                        <rect x="280" y="190" width="530" height="320" class="courtyard-area" rx="12" />
+                        <!-- Tree icons on Courtyard -->
+                        <circle cx="330" cy="240" r="16" fill="#86efac" opacity="0.7"/>
+                        <circle cx="740" cy="460" r="18" fill="#86efac" opacity="0.7"/>
+                        <circle cx="340" cy="450" r="14" fill="#86efac" opacity="0.7"/>
+                        <text x="545" y="340" class="svg-label" style="fill: #047857; font-size: 16px; font-weight: 800;">OPEN GROUND / COURTYARD</text>
+
+                        <!-- Canteen (Upper-Left area near corridor) -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Canteen', 'Ground Floor - Upper Left', 'College Food Court & Refreshment Zone serving hot meals, snacks, and drinks.')">
+                            <rect x="195" y="55" width="150" height="90" class="room-bg" rx="6" />
+                            <text x="270" y="92" class="svg-label">Canteen</text>
+                            <text x="270" y="112" class="svg-label-sub">Food & Drinks</text>
+                            <!-- Coffee cup icon -->
+                            <path d="M 230 85 h 10 v 10 a 5 5 0 0 1 -5 5 a 5 5 0 0 1 -5 -5 z" fill="none" stroke="#64748b" stroke-width="2"/>
+                        </g>
+
+                        <!-- Corridors Architecture -->
+                        <!-- Upper Corridor -->
+                        <line x1="345" y1="145" x2="925" y2="145" class="wall" />
+                        <text x="730" y="98" class="svg-label-sub" style="font-size: 12px; font-weight: 700;">Upper Corridor</text>
+
+                        <!-- Main Entry of Building (at top side of open ground) -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Entry', 'Ground Floor Center', 'Main architectural portal connecting the courtyard to the main upper corridor.')">
+                            <rect x="490" y="140" width="130" height="55" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5" rx="6" />
+                            <text x="555" y="168" class="svg-label" style="fill: #0369a1; font-weight: 800;">MAIN ENTRY</text>
+                        </g>
+
+                        <!-- Staircase at Upper Center of Corridor (Stairs to 2nd Floor) -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Staircase (Upper Center)', 'Ground Floor Upper Corridor', 'Central stairwell leading to the 2nd Floor administrative & lab wing.')">
+                            <rect x="490" y="55" width="130" height="85" fill="#f1f5f9" stroke="var(--wall-color)" stroke-width="2" rx="4" />
+                            <!-- Stair lines -->
+                            <line x1="490" y1="70" x2="620" y2="70" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="490" y1="82" x2="620" y2="82" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="490" y1="94" x2="620" y2="94" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="490" y1="106" x2="620" y2="106" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="490" y1="118" x2="620" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
+                            <text x="555" y="44" class="svg-label" style="font-size: 11px;">Stairs to 2nd Floor</text>
+                        </g>
+
+                        <!-- Right Corridor (Long corridor) -->
+                        <line x1="825" y1="145" x2="825" y2="525" class="wall" />
+                        <text x="875" y="340" class="svg-label-sub" transform="rotate(90, 875, 340)" style="font-size: 12px; font-weight: 700;">Long Right Corridor</text>
+
+                        <!-- Bottom Corridor -->
+                        <line x1="195" y1="525" x2="825" y2="525" class="wall" />
+
+                        <!-- Bottom-Left Staircase Hotspot ("Go to 2nd Floor") -->
+                        <g class="hotspot-interactive" onclick="switchFloor('second')" id="ground-stair-hotspot">
+                            <rect x="195" y="525" width="150" height="75" fill="#dbeafe" stroke="#2563eb" stroke-width="3" rx="8" class="stair-box" />
+                            <!-- Stair step lines -->
+                            <line x1="195" y1="540" x2="345" y2="540" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="195" y1="555" x2="345" y2="555" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="195" y1="570" x2="345" y2="570" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="195" y1="585" x2="345" y2="585" stroke="#3b82f6" stroke-width="1.5" />
+                            <text x="270" y="562" class="svg-label stair-text" style="fill: #1d4ed8; font-size: 13px; font-weight: 800;">Go to 2nd Floor</text>
+                            <text x="270" y="582" class="svg-label-sub" style="fill: #2563eb; font-size: 10px; font-weight: 700;">(Click to Ascend)</text>
+                            <!-- Up Arrow Icon -->
+                            <path d="M 270 534 L 264 542 H 276 Z" fill="#2563eb"/>
+                        </g>
+
+                        <!-- VISITOR WALKING ROUTE (Dotted Path with Directional Arrows) -->
+                        <!-- Route: Main Gate -> Main Entry -> Upper Corridor -> Turn Right -> Long Right Corridor -> Turn Left at Corner -> Reach Bottom Staircase -->
+                        <path class="route-path" marker-end="url(#arrow-red)" d="
+                            M 120 325 
+                            L 555 325 
+                            L 555 170 
+                            L 555 110 
+                            L 870 110 
+                            L 870 560 
+                            L 355 560
+                        " />
+
+                        <!-- Directional Arrowhead Markers along the path -->
+                        <path d="M 320 325 L 332 325" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 555 240 L 555 225" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 700 110 L 715 110" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 870 320 L 870 335" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 580 560 L 565 560" stroke="none" marker-end="url(#arrow-red)"/>
+
+                        <!-- Start Pin Marker -->
+                        <g transform="translate(120, 325)" class="pulse-badge">
+                            <circle r="12" fill="#ef4444" opacity="0.3"/>
+                            <circle r="6" fill="#ef4444"/>
+                            <text x="0" y="-14" class="svg-label" style="fill: #dc2626; font-size: 11px; font-weight: 800;">START</text>
+                        </g>
+                    </svg>
+                </div>
+
+
+                <!-- ==================== SECOND FLOOR SVG ==================== -->
+                <div class="floor-layer" id="layer-second">
+                    <svg class="map-svg" viewBox="0 0 1000 650" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <marker id="arrow-blue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                            </marker>
+                        </defs>
+
+                        <!-- Outer Wall (Matches 2nd floor silhouette) -->
+                        <rect x="180" y="40" width="760" height="570" fill="#ffffff" stroke="var(--wall-color)" stroke-width="6" rx="12" filter="url(#shadow)"/>
+
+                        <!-- Inner Atrium / Open Lightwell -->
+                        <rect x="360" y="160" width="440" height="260" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 4" rx="8" />
+                        <text x="580" y="290" class="svg-label-sub" style="font-size: 14px;">Central Atrium (Open to Below)</text>
+
+                        <!-- 2nd Floor Corridors -->
+                        <line x1="340" y1="145" x2="925" y2="145" class="wall-thin" />
+                        <line x1="825" y1="145" x2="825" y2="440" class="wall-thin" />
+
+                        <!-- Staircase Arrival at Left Side -->
+                        <g class="hotspot-interactive" onclick="switchFloor('ground')">
+                            <rect x="195" y="320" width="130" height="100" fill="#f1f5f9" stroke="var(--wall-color)" stroke-width="3" rx="6" />
+                            <line x1="195" y1="340" x2="325" y2="340" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="195" y1="360" x2="325" y2="360" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="195" y1="380" x2="325" y2="380" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="195" y1="400" x2="325" y2="400" stroke="#94a3b8" stroke-width="1.5"/>
+                            <text x="260" y="302" class="svg-label" style="fill: #1e3a8a; font-weight: 800;">Staircase Arrival</text>
+                            <text x="260" y="365" class="svg-label-sub" style="fill: #2563eb; font-weight: 700;">(From Ground Floor)</text>
+                            <text x="260" y="440" class="svg-label-sub" style="fill: #64748b; font-size: 10px;">Click to return</text>
+                        </g>
+
+                        <!-- Seminar Hall & Faculty Rooms (Upper corridor rooms) -->
+                        <rect x="360" y="55" width="160" height="85" class="room-bg" rx="6"/>
+                        <text x="440" y="98" class="svg-label">Seminar Hall</text>
+
+                        <rect x="540" y="55" width="160" height="85" class="room-bg" rx="6"/>
+                        <text x="620" y="98" class="svg-label">Faculty Rooms</text>
+
+                        <rect x="720" y="55" width="160" height="85" class="room-bg" rx="6"/>
+                        <text x="800" y="98" class="svg-label">Server Room</text>
+
+                        <!-- CET LAB Room (At lower-left area - HIGHLIGHTED BOX) -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('CET LAB', 'Second Floor - Room 204', 'Centre for Excellence in Technology (CET Lab). Equipped with 60 High-Performance Workstations, High-Speed Fiber Internet, AI Hardware Accelerators, and Projectors.')">
+                            <rect x="195" y="470" width="220" height="120" class="cet-lab-box" rx="10" />
+                            <!-- Computer Icon SVG -->
+                            <g transform="translate(220, 500)">
+                                <rect x="0" y="0" width="28" height="20" rx="3" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+                                <path d="M 8 20 L 4 26 H 24 L 20 20" stroke="#2563eb" stroke-width="2.5" fill="none"/>
+                            </g>
+                            <text x="320" y="515" class="svg-label-cet">CET LAB</text>
+                            <text x="320" y="538" class="svg-label-sub" style="fill: #2563eb; font-weight: 700;">Computer Center</text>
+                            <text x="320" y="560" class="svg-label-sub" style="fill: #059669; font-weight: 800;">★ TARGET DESTINATION ★</text>
+                        </g>
+
+                        <!-- SECOND FLOOR WALKING ROUTE (Dotted directional arrows) -->
+                        <!-- Route after coming upstairs: Move Right -> Turn Down -> Continue down corridor -> Turn Left -> Walk straight into CET Lab -->
+                        <path class="route-path" marker-end="url(#arrow-red)" d="
+                            M 325 370 
+                            L 500 370 
+                            L 500 460 
+                            L 500 530 
+                            L 430 530
+                        " />
+
+                        <!-- Directional Arrowhead Markers along 2nd floor path -->
+                        <path d="M 400 370 L 415 370" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 500 410 L 500 425" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 480 530 L 465 530" stroke="none" marker-end="url(#arrow-red)"/>
+
+                        <!-- Destination Pin Marker -->
+                        <g transform="translate(425, 530)" class="pulse-badge">
+                            <circle r="14" fill="#2563eb" opacity="0.3"/>
+                            <circle r="7" fill="#2563eb"/>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Floor Action Button Below Map -->
+            <div style="margin-top: 14px; display: flex; gap: 12px;">
+                <button class="floor-btn active" id="btn-toggle-main" onclick="toggleFloor()">
+                    View Second Floor
+                </button>
+            </div>
+        </div>
+
+        <!-- Sidebar Panel: Step-by-Step Directions & Legend -->
+        <div class="sidebar">
+            <!-- Route Steps Card -->
+            <div class="card">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    Walking Route Steps
+                </h2>
+                <ul class="step-list" id="step-list">
+                    <li class="step-item active" onclick="highlightStep(1, 'ground')">
+                        <span class="step-num">1</span>
+                        <span>Enter through <strong>Main Gate</strong> from the road.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(2, 'ground')">
+                        <span class="step-num">2</span>
+                        <span>Move across courtyard toward <strong>Main Entry</strong>.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(3, 'ground')">
+                        <span class="step-num">3</span>
+                        <span>Reach corridor, turn <strong>right</strong> into upper corridor.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(4, 'ground')">
+                        <span class="step-num">4</span>
+                        <span>Walk down the long <strong>right-side corridor</strong>.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(5, 'ground')">
+                        <span class="step-num">5</span>
+                        <span>Turn <strong>left</strong> at lower corner to reach staircase.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(6, 'second')">
+                        <span class="step-num">6</span>
+                        <span>Click <strong>"Go to 2nd Floor"</strong> to ascend stairs.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(7, 'second')">
+                        <span class="step-num">7</span>
+                        <span>Arrive upstairs, move <strong>right</strong> along corridor.</span>
+                    </li>
+                    <li class="step-item" onclick="highlightStep(8, 'second')">
+                        <span class="step-num">8</span>
+                        <span>Turn <strong>down</strong> & left into <strong>CET LAB</strong>.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Map Legend Card -->
+            <div class="card">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                    Map Legend
+                </h2>
+                <div class="legend-grid">
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: var(--path-red); border-top: 2px dashed red;"></div>
+                        <span>Visitor Path</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--wall-color);"></div>
+                        <span>Building Wall</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #eff6ff; border: 1.5px solid #2563eb;"></div>
+                        <span>CET Lab</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #dbeafe; border: 1.5px solid #3b82f6;"></div>
+                        <span>Staircase</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f0fdf4; border: 1px dashed #86efac;"></div>
+                        <span>Courtyard</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: var(--road-bg);"></div>
+                        <span>Road</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Info Drawer / Modal for Room Details -->
+    <div class="room-modal" id="room-modal">
+        <div class="room-modal-header">
+            <h3 class="room-modal-title" id="modal-title">Room Name</h3>
+            <button class="room-modal-close" onclick="closeRoomModal()">&times;</button>
+        </div>
+        <div class="room-modal-body">
+            <p id="modal-location" style="font-weight: 700; color: #2563eb; margin-bottom: 4px;">Location</p>
+            <p id="modal-desc">Detailed info about this venue section will appear here.</p>
+        </div>
+    </div>
+
+    <script>
+        let currentFloor = 'ground';
+
+        function switchFloor(floor) {
+            currentFloor = floor;
+            const groundLayer = document.getElementById('layer-ground');
+            const secondLayer = document.getElementById('layer-second');
+            const btnGround = document.getElementById('btn-ground');
+            const btnSecond = document.getElementById('btn-second');
+            const btnToggleMain = document.getElementById('btn-toggle-main');
+
+            if (floor === 'ground') {
+                groundLayer.classList.add('active');
+                secondLayer.classList.remove('active');
+
+                btnGround.classList.add('active');
+                btnSecond.classList.remove('active');
+                btnToggleMain.textContent = 'View Second Floor';
+                btnToggleMain.onclick = function() { switchFloor('second'); };
+            } else {
+                groundLayer.classList.remove('active');
+                secondLayer.classList.add('active');
+
+                btnGround.classList.remove('active');
+                btnSecond.classList.add('active');
+                btnToggleMain.textContent = 'Back to Ground Floor';
+                btnToggleMain.onclick = function() { switchFloor('ground'); };
+            }
+        }
+
+        function toggleFloor() {
+            if (currentFloor === 'ground') {
+                switchFloor('second');
+            } else {
+                switchFloor('ground');
+            }
+        }
+
+        function showRoomDetails(title, location, description) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-location').textContent = location;
+            document.getElementById('modal-desc').textContent = description;
+
+            const modal = document.getElementById('room-modal');
+            modal.classList.add('show');
+        }
+
+        function closeRoomModal() {
+            const modal = document.getElementById('room-modal');
+            modal.classList.remove('show');
+        }
+
+        function highlightStep(stepNum, floor) {
+            if (currentFloor !== floor) {
+                switchFloor(floor);
+            }
+
+            const items = document.querySelectorAll('.step-item');
+            items.forEach((item, idx) => {
+                if (idx + 1 === stepNum) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+        }
+
+        function handleSearch() {
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            if (!query) return;
+
+            if (query.includes('cet') || query.includes('lab') || query.includes('2nd') || query.includes('second')) {
+                switchFloor('second');
+                showRoomDetails('CET LAB', 'Second Floor - Room 204', 'Centre for Excellence in Technology (CET Lab). Target venue for the college event.');
+            } else if (query.includes('canteen') || query.includes('food') || query.includes('snack')) {
+                switchFloor('ground');
+                showRoomDetails('Canteen', 'Ground Floor - Upper Left', 'College Refreshments & Food Court.');
+            } else if (query.includes('gate') || query.includes('road') || query.includes('entrance')) {
+                switchFloor('ground');
+                showRoomDetails('Main Gate', 'Ground Floor Entrance', 'Primary campus entry point from the main road.');
+            } else if (query.includes('stair') || query.includes('step')) {
+                switchFloor('ground');
+                showRoomDetails('Staircase', 'Ground Floor Lower-Left', 'Connects Ground Floor to Second Floor.');
+            }
+        }
+    </script>
+</body>
+
+</html>
