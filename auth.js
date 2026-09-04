@@ -5,6 +5,8 @@ import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.18.0/
 // Default Authorized Team Email-to-Role dictionary
 export const DEFAULT_ROLES = {
   "harshvardhanhajgude3244u@gmail.com": "Main Admin",
+  "harshhajgude3244u@gmail.com": "Main Admin",
+  "harshvardhanhajgude@gmail.com": "Main Admin",
   "sairane498@gmail.com": "Main Admin",
   "anushkabavge25@gmail.com": "Semi-Admin",
   "gurav.vedika22@gmail.com": "Manager",
@@ -24,6 +26,9 @@ export async function getUserRole(email) {
   if (!email) return "Student";
   const cleanEmail = email.toLowerCase().trim();
 
+  // Check fallback dictionary first for instant response
+  const defaultRole = DEFAULT_ROLES[cleanEmail];
+
   try {
     const userRef = doc(db, "users", cleanEmail);
     const userSnap = await getDoc(userRef);
@@ -34,11 +39,11 @@ export async function getUserRole(email) {
     console.warn("Firestore role fetch warning, using default RBAC:", err);
   }
 
-  return DEFAULT_ROLES[cleanEmail] || "Student";
+  return defaultRole || "Student";
 }
 
 /**
- * Google Sign-In helper
+ * Google Sign-In helper with robust error handling
  */
 export async function loginWithGoogle() {
   try {
@@ -47,14 +52,18 @@ export async function loginWithGoogle() {
     const email = user.email.toLowerCase().trim();
     const role = await getUserRole(email);
 
-    // Save/update user profile in Firestore
-    await setDoc(doc(db, "users", email), {
-      name: user.displayName || email,
-      email: email,
-      photoURL: user.photoURL || "",
-      role: role,
-      lastLogin: new Date().toISOString()
-    }, { merge: true });
+    // Save/update user profile in Firestore safely
+    try {
+      await setDoc(doc(db, "users", email), {
+        name: user.displayName || email,
+        email: email,
+        photoURL: user.photoURL || "",
+        role: role,
+        lastLogin: new Date().toISOString()
+      }, { merge: true });
+    } catch (fsErr) {
+      console.warn("Firestore profile save non-fatal error:", fsErr);
+    }
 
     return { user, role };
   } catch (error) {
