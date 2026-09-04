@@ -24,12 +24,12 @@
 
       <nav class="nav-menu">
         <a href="index.html" class="nav-link active">Home</a>
+        <a href="student-dash.html" class="nav-link">Student Dash</a>
+        <a href="admin-dash.html" class="nav-link">Team Admin</a>
+        <a href="grievances.html" class="nav-link">Student Helpdesk</a>
+        <a href="team-grievances.html" class="nav-link">Team Desk</a>
         <a href="venuemap.html" class="nav-link">Venue Map</a>
-        <a href="grievances.html" class="nav-link">Report Issue</a>
         <a href="checklist.html" class="nav-link">Attendance</a>
-        <a href="monitor.html" class="nav-link">Monitor</a>
-        <a href="management.html" class="nav-link">Checklists</a>
-        <a href="admin-dash.html" class="nav-link">Admin</a>
       </nav>
 
       <div id="nav-user-badge"></div>
@@ -59,13 +59,12 @@
         <div><strong>🤖 Workshop:</strong> Robotics</div>
         <div><strong>⏱️ Duration:</strong> 2 Hours</div>
         <div><strong>📅 Date:</strong> 07/09/2026</div>
-        <div><strong>💰 Fee:</strong> <span style="color: #059669; font-weight: 800;">FREE</span></div>
-        <div style="grid-column: span 2;"><strong>🛠️ Hardware:</strong> Provided on-site</div>
-        <div style="grid-column: span 2;"><strong>📍 Location:</strong> CET Lab (2nd Floor)</div>
+        <div><strong>💰 Registration Fee:</strong> FREE</div>
+        <div style="grid-column: span 2;"><strong>🛠️ Required Hardware:</strong> Will be provided</div>
       </div>
 
-      <p style="font-size: 0.82rem; color: #334155; margin-bottom: 12px; font-weight: 500;">
-        The workshop will help students explore practical robotics and prepare for technical competitions at IIT Bombay.
+      <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 10px;">
+        The workshop will help students explore practical robotics and prepare for related technical competitions at IIT Bombay.
       </p>
 
       <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 8px 10px; border-radius: 6px; font-size: 0.8rem; color: #b45309; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
@@ -74,43 +73,67 @@
       </div>
     </div>
 
-    <!-- Quick Action Cards Grid -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px;">
+    <!-- Quick Action Grid: 2 Dashboards & 2 Grievance Desks -->
+    <h3 style="font-size: 1.1rem; font-weight: 800; color: #1e3a8a; margin: 16px 0 10px 0;">
+      ⚡ Portals & Management Desks
+    </h3>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px;">
       
-      <!-- Venue Direction Map Quick Link -->
-      <div class="card">
-        <div class="card-title">
-          <span>🗺️ Venue Map</span>
-          <span class="badge badge-info">Public</span>
+      <!-- Student Dashboard -->
+      <div class="card" style="border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div class="card-title">
+            <span>🎓 Student Dashboard</span>
+            <span class="badge badge-primary">Students</span>
+          </div>
+          <p class="card-subtitle">
+            Student portal for event details, navigation map, schedule timeline, and attendance roster.
+          </p>
         </div>
-        <p class="card-subtitle">
-          Floor-by-floor walking route map leading from Main Gate to CET Lab.
-        </p>
-        <a href="venuemap.html" class="btn btn-primary btn-block">Open Venue Map</a>
+        <a href="student-dash.html" class="btn btn-primary btn-block">Open Student Dashboard</a>
       </div>
 
-      <!-- Grievance & Issue Tracking -->
-      <div class="card">
-        <div class="card-title">
-          <span>⚠️ Helpdesk</span>
-          <span class="badge badge-warning">Issues</span>
+      <!-- Team Admin Dashboard -->
+      <div class="card" style="border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div class="card-title">
+            <span>⚡ Team Admin Dashboard</span>
+            <span class="badge badge-success">Team Only</span>
+          </div>
+          <p class="card-subtitle">
+            Global control center for team role assignments, CSV imports, and real-time event analytics.
+          </p>
         </div>
-        <p class="card-subtitle">
-          Report technical, hardware, or logistical issues directly to coordinators.
-        </p>
-        <a href="grievances.html" class="btn btn-outline btn-block">Submit / Track Issue</a>
+        <a href="admin-dash.html" class="btn btn-primary btn-block" style="background: #059669; border-color: #059669;">Open Team Dashboard</a>
       </div>
 
-      <!-- Staff Portal Login -->
-      <div class="card">
-        <div class="card-title">
-          <span>🔐 Staff Portal</span>
-          <span class="badge badge-success">Auth</span>
+      <!-- Student Grievances Helpdesk -->
+      <div class="card" style="border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div class="card-title">
+            <span>🎧 Student Helpdesk</span>
+            <span class="badge badge-warning">Public</span>
+          </div>
+          <p class="card-subtitle">
+            Public student issue submission & status board for hardware, registration, or seating queries.
+          </p>
         </div>
-        <p class="card-subtitle">
-          Sign in with authorized Google account for attendance & checklists.
-        </p>
-        <a href="login.html" class="btn btn-primary btn-block">Staff Portal Login</a>
+        <a href="grievances.html" class="btn btn-outline btn-block">Open Student Helpdesk</a>
+      </div>
+
+      <!-- Team Internal Grievances Desk -->
+      <div class="card" style="border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div class="card-title">
+            <span>🛡️ Team Internal Grievances</span>
+            <span class="badge badge-danger">Team Only</span>
+          </div>
+          <p class="card-subtitle">
+            Internal issue resolution desk with team member assignments (Rishit, Dipesh, Omsai, Vedika) & status tracking.
+          </p>
+        </div>
+        <a href="team-grievances.html" class="btn btn-outline btn-block">Open Team Grievance Desk</a>
       </div>
 
     </div>

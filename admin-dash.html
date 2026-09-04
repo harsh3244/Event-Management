@@ -24,11 +24,13 @@
 
       <nav class="nav-menu">
         <a href="index.html" class="nav-link">Home</a>
-        <a href="admin-dash.html" class="nav-link active">Admin</a>
+        <a href="student-dash.html" class="nav-link">Student Dash</a>
+        <a href="admin-dash.html" class="nav-link active">Team Admin</a>
+        <a href="team-grievances.html" class="nav-link">Team Desk</a>
+        <a href="grievances.html" class="nav-link">Student Helpdesk</a>
         <a href="checklist.html" class="nav-link">Attendance</a>
         <a href="monitor.html" class="nav-link">Monitor</a>
         <a href="management.html" class="nav-link">Checklists</a>
-        <a href="grievances.html" class="nav-link">Grievances</a>
       </nav>
 
       <div id="nav-user-badge"></div>
@@ -38,9 +40,15 @@
   <!-- Main Content -->
   <main class="main-content">
 
-    <div style="margin-bottom: 16px;">
-      <h2 style="font-size: 1.5rem; font-weight: 800; color: #1e3a8a;">Global System Control</h2>
-      <p style="color: #64748b; font-size: 0.85rem;">Manage team roles, bulk import student data via CSV, and monitor operations.</p>
+    <div style="margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
+      <div>
+        <h2 style="font-size: 1.4rem; font-weight: 800; color: #1e3a8a;">Team Admin Control Center</h2>
+        <p style="color: #64748b; font-size: 0.85rem;">Manage team roles (RBAC), bulk import student data via CSV, and monitor operations.</p>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <a href="team-grievances.html" class="btn btn-sm btn-primary" style="background: #dc2626; border-color: #dc2626;">🛡️ Team Grievances Desk</a>
+        <a href="student-dash.html" class="btn btn-sm btn-outline">🎓 Student Dashboard</a>
+      </div>
     </div>
 
     <!-- Metrics Summary Cards -->
