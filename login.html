@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Login | Techfest Robotics Workshop</title>
+  <meta name="description" content="Firebase Auth Login Portal for Staff & Team Members.">
+  <link rel="stylesheet" href="styles.css?v=2.0">
+</head>
+
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-logo">
+        <div class="brand-icon">🔐</div>
+        <div class="brand-text">
+          <h1>Staff Login Portal</h1>
+          <span>Techfest Robotics Workshop</span>
+        </div>
+      </a>
+
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="venuemap.html" class="nav-link">Venue Map</a>
+        <a href="grievances.html" class="nav-link">Report Issue</a>
+        <a href="login.html" class="nav-link active">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content" style="display: flex; align-items: center; justify-content: center; min-height: 70vh;">
+
+    <div class="card" style="width: 100%; max-width: 440px; text-align: center; padding: 24px 18px; border: 1.5px solid #1e3a8a;">
+      <div style="font-size: 2.8rem; margin-bottom: 8px;">🤖</div>
+      <h2 style="font-size: 1.3rem; font-weight: 800; color: #1e3a8a; margin-bottom: 4px;">Staff & Coordinator Login</h2>
+      <p class="card-subtitle" style="margin-bottom: 18px;">
+        Sign in with your authorized Google account to access attendance, monitoring, and checklists.
+      </p>
+
+      <button id="btn-google-login" class="btn btn-outline btn-block" style="padding: 10px; font-size: 0.9rem; font-weight: 700; border-color: #cbd5e1;">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+        Continue with Google
+      </button>
+
+      <div id="login-status-msg" style="margin-top: 14px; font-size: 0.82rem; font-weight: 700; text-align: left;"></div>
+
+      <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-align: left;">
+        <strong>Authorized Admin Email:</strong> <code>harshvardhanhajgude3244u@gmail.com</code><br/>
+        If login fails with <em>"unauthorized domain"</em>, please ensure <code>harsh3244.github.io</code> is added to <strong>Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized Domains</strong>.
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Mandatory Footer -->
+  <footer class="app-footer">
+    <div class="footer-text">
+      Designed By Harshvardhan Hajgude | presented by Quantum Coders
+    </div>
+  </footer>
+
+  <script type="module">
+    import { loginWithGoogle } from "./auth.js";
+
+    document.getElementById('btn-google-login').addEventListener('click', async () => {
+      const msg = document.getElementById('login-status-msg');
+      msg.innerHTML = '<span style="color: #2563eb;">Connecting to Google Authentication...</span>';
+
+      try {
+        const { user, role } = await loginWithGoogle();
+        msg.innerHTML = `<span style="color: #059669;">Welcome ${user.displayName || user.email}! Redirecting as <strong>${role}</strong>...</span>`;
+
+        setTimeout(() => {
+          if (role === 'Main Admin' || role === 'Semi-Admin') {
+            window.location.href = 'admin-dash.html';
+          } else if (role === 'Attendance') {
+            window.location.href = 'checklist.html';
+          } else if (role === 'Monitor') {
+            window.location.href = 'monitor.html';
+          } else if (role === 'Manager') {
+            window.location.href = 'management.html';
+          } else if (role.includes('Grievance')) {
+            window.location.href = 'grievances.html';
+          } else {
+            window.location.href = 'index.html';
+          }
+        }, 800);
+      } catch (err) {
+        console.error("Firebase Login Error details:", err);
+        if (err.code === 'auth/unauthorized-domain') {
+          msg.innerHTML = `<div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 10px; border-radius: 6px;">
+            <strong>⚠️ Firebase Domain Authorization Required:</strong><br/>
+            Your current domain is not authorized in Firebase.<br/>
+            Go to <strong>Firebase Console &rarr; Auth &rarr; Settings &rarr; Authorized Domains</strong> and add:
+            <br/><code style="background:#fff; padding:2px 4px;">harsh3244.github.io</code> (or <code>localhost</code>)
+          </div>`;
+        } else if (err.code === 'auth/popup-closed-by-user') {
+          msg.innerHTML = '<span style="color: #d97706;">Login popup was closed before completing authentication. Please try again.</span>';
+        } else {
+          msg.innerHTML = `<span style="color: #dc2626;">Login Error (${err.code || 'Auth Error'}): ${err.message}</span>`;
+        }
+      }
+    });
+  </script>
+
+</body>
+
+</html>

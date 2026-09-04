@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Venue Map | CET Lab Direction Map</title>
+  <meta name="description" content="Venue direction map for Techfest Robotics Workshop at Government Polytechnic Mumbai.">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* Specific Clean White Background Map Container */
+    .map-clean-wrapper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-lg);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-logo">
+        <div class="brand-icon">🗺️</div>
+        <div class="brand-text">
+          <h1>Venue Direction Map</h1>
+          <span>Techfest Robotics Workshop</span>
+        </div>
+      </a>
+
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="venuemap.html" class="nav-link active">Venue Map</a>
+        <a href="grievances.html" class="nav-link">Report Issue</a>
+        <a href="checklist.html" class="nav-link">Attendance</a>
+        <a href="monitor.html" class="nav-link">Monitor</a>
+        <a href="admin-dash.html" class="nav-link">Admin</a>
+      </nav>
+
+      <div id="nav-user-badge"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <div class="map-clean-wrapper">
+      
+      <!-- Top Switcher & Controls -->
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;">
+        <div style="display: flex; gap: 8px; background: #f1f5f9; padding: 4px; border-radius: 10px;">
+          <button class="btn btn-sm btn-primary" id="btn-ground" onclick="switchFloor('ground')">Ground Floor</button>
+          <button class="btn btn-sm btn-outline" id="btn-second" onclick="switchFloor('second')">View Second Floor</button>
+        </div>
+
+        <div style="flex: 1; max-width: 300px;">
+          <input type="text" id="search-map" class="form-input" placeholder="Search room (e.g. CET Lab, Canteen)..." onkeyup="handleMapSearch()">
+        </div>
+      </div>
+
+      <!-- SVG Map Canvas Viewport -->
+      <div style="width: 100%; border: 2px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
+        
+        <!-- Ground Floor SVG -->
+        <div id="layer-ground" style="display: block;">
+          <svg viewBox="0 0 800 1150" style="width: 100%; height: auto; display: block;">
+            <defs>
+              <marker id="arrow-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+              </marker>
+            </defs>
+
+            <!-- Road -->
+            <rect x="20" y="30" width="100" height="1090" fill="#334155" rx="4" />
+            <line x1="70" y1="30" x2="70" y2="1120" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="12 10" />
+            <text x="70" y="550" font-weight="800" fill="#94a3b8" font-size="14" letter-spacing="4" text-anchor="middle" transform="rotate(-90, 70, 550)">ROAD</text>
+
+            <!-- Main Gate -->
+            <rect x="120" y="275" width="20" height="110" fill="#fbbf24" rx="4" />
+            <text x="145" y="330" font-weight="800" fill="#b45309" font-size="14">Main Gate</text>
+
+            <!-- Building Silhouette -->
+            <path d="M 140 275 H 440 V 170 H 230 V 60 H 660 V 600 H 500 V 670 H 380 V 780 H 500 V 970 H 230 V 1080 H 380 V 970 H 500 V 780 H 380 V 670 H 500 V 600 H 660 V 170 H 440 V 275 Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="6" stroke-linejoin="round"/>
+
+            <!-- Entrance Hall -->
+            <rect x="140" y="275" width="300" height="110" fill="#f8fafc" stroke="#1e3a8a" stroke-width="4" />
+
+            <!-- Ground Yard -->
+            <rect x="230" y="385" width="270" height="215" fill="#f0fdf4" stroke="#86efac" stroke-width="2.5" stroke-dasharray="6 6" rx="8" />
+            <text x="365" y="495" font-weight="800" fill="#047857" font-size="16" text-anchor="middle">Ground</text>
+
+            <!-- Canteen -->
+            <rect x="230" y="60" width="110" height="110" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>
+            <text x="285" y="115" font-weight="700" fill="#0f172a" font-size="13" text-anchor="middle">Canteen</text>
+
+            <!-- Top Stairs CS Dept -->
+            <rect x="430" y="60" width="90" height="110" fill="#f1f5f9" stroke="#1e3a8a" stroke-width="3" />
+            <line x1="430" y1="80" x2="520" y2="80" stroke="#94a3b8" stroke-width="1.5"/>
+            <line x1="430" y1="100" x2="520" y2="100" stroke="#94a3b8" stroke-width="1.5"/>
+            <line x1="430" y1="120" x2="520" y2="120" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="475" y="42" font-weight="800" fill="#2563eb" font-size="12" text-anchor="middle">↑ CS Dept</text>
+
+            <!-- Bottom Left Staircase ("Press here") -->
+            <g style="cursor: pointer;" onclick="switchFloor('second')">
+              <rect x="230" y="890" width="150" height="80" fill="#dbeafe" stroke="#2563eb" stroke-width="3.5" rx="6" />
+              <line x1="230" y1="910" x2="380" y2="910" stroke="#2563eb" stroke-width="1.5" />
+              <line x1="230" y1="930" x2="380" y2="930" stroke="#2563eb" stroke-width="1.5" />
+              <circle cx="280" cy="930" r="34" fill="none" stroke="#2563eb" stroke-width="2.5" />
+              <rect x="240" y="915" width="80" height="30" fill="#ffffff" rx="15" stroke="#2563eb" stroke-width="2"/>
+              <text x="280" y="934" font-weight="800" fill="#1d4ed8" font-size="11" text-anchor="middle">Press here</text>
+            </g>
+
+            <!-- Route Path -->
+            <path d="M 80 330 H 360 V 210 H 580 V 635 H 440 V 745 H 570 V 930 H 375" fill="none" stroke="#ef4444" stroke-width="4.5" stroke-dasharray="9 6" marker-end="url(#arrow-red)" />
+          </svg>
+        </div>
+
+        <!-- Second Floor SVG -->
+        <div id="layer-second" style="display: none;">
+          <svg viewBox="0 0 800 950" style="width: 100%; height: auto; display: block;">
+            <!-- Outer Wall -->
+            <path d="M 260 80 H 500 V 230 H 660 V 570 H 300 V 750 H 140 V 570 H 100 V 230 H 260 Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="6" stroke-linejoin="round"/>
+
+            <!-- Stair Arrival -->
+            <rect x="200" y="130" width="60" height="90" fill="#f1f5f9" stroke="#1e3a8a" stroke-width="3" rx="4" />
+            <text x="230" y="110" font-weight="800" fill="#1e3a8a" font-size="11" text-anchor="middle">Stair Arrival</text>
+
+            <!-- CET LAB -->
+            <g style="cursor: pointer;" onclick="alert('CET LAB: Destination Venue for Robotics Workshop')">
+              <rect x="140" y="570" width="160" height="180" fill="#eff6ff" stroke="#2563eb" stroke-width="4" rx="10" />
+              <text x="220" y="660" font-weight="800" fill="#1e40af" font-size="20" text-anchor="middle">CET LAB</text>
+              <text x="220" y="690" font-weight="800" fill="#059669" font-size="11" text-anchor="middle">★ TARGET ★</text>
+            </g>
+
+            <!-- Signature Tag -->
+            <text x="690" y="380" font-weight="700" fill="#64748b" font-size="13">Design by</text>
+            <text x="690" y="405" font-weight="800" fill="#1e3a8a" font-size="16">Harsh</text>
+
+            <!-- Route Path -->
+            <path d="M 260 175 H 410 V 430 H 220 V 640" fill="none" stroke="#ef4444" stroke-width="4.5" stroke-dasharray="9 6" marker-end="url(#arrow-red)" />
+          </svg>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Mandatory Footer -->
+  <footer class="app-footer">
+    <div class="footer-text">
+      Designed By Harshvardhan Hajgude | presented by Quantum Coders
+    </div>
+  </footer>
+
+  <script>
+    function switchFloor(floor) {
+      const g = document.getElementById('layer-ground');
+      const s = document.getElementById('layer-second');
+      const bg = document.getElementById('btn-ground');
+      const bs = document.getElementById('btn-second');
+
+      if (floor === 'ground') {
+        g.style.display = 'block';
+        s.style.display = 'none';
+        bg.className = 'btn btn-sm btn-primary';
+        bs.className = 'btn btn-sm btn-outline';
+      } else {
+        g.style.display = 'none';
+        s.style.display = 'block';
+        bg.className = 'btn btn-sm btn-outline';
+        bs.className = 'btn btn-sm btn-primary';
+      }
+    }
+
+    function handleMapSearch() {
+      const q = document.getElementById('search-map').value.toLowerCase().trim();
+      if (q.includes('cet') || q.includes('lab') || q.includes('2nd')) {
+        switchFloor('second');
+      } else if (q.includes('canteen') || q.includes('gate') || q.includes('stair')) {
+        switchFloor('ground');
+      }
+    }
+  </script>
+
+  <script type="module">
+    import { guardPageAccess } from "./auth.js";
+    guardPageAccess(["Public"]);
+  </script>
+
+</body>
+
+</html>

@@ -2,607 +2,71 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CET Lab Interactive Venue Map | College Event</title>
-    <meta name="description" content="Interactive venue map for the college event with floor-by-floor navigation to the CET Lab.">
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-page: #0f172a;
-            --card-bg: #ffffff;
-            --wall-color: #1e3a8a;
-            --wall-thick: 6;
-            --text-dark: #0f172a;
-            --text-muted: #64748b;
-            --accent-blue: #2563eb;
-            --accent-light-blue: #eff6ff;
-            --accent-green: #059669;
-            --accent-green-bg: #f0fdf4;
-            --path-red: #ef4444;
-            --path-glow: rgba(239, 68, 68, 0.4);
-            --road-bg: #334155;
-            --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-            --shadow-lg: 0 20px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.2);
-            --radius-main: 16px;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-
-        body {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: #f8fafc;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 16px;
-        }
-
-        header {
-            text-align: center;
-            margin-top: 10px;
-            margin-bottom: 20px;
-            width: 100%;
-            max-width: 1100px;
-        }
-
-        .header-title-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            margin-bottom: 6px;
-        }
-
-        .event-badge {
-            background: linear-gradient(90deg, #2563eb, #3b82f6);
-            color: white;
-            padding: 4px 12px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            border-radius: 20px;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
-        }
-
-        h1 {
-            font-size: 2.2rem;
-            font-weight: 800;
-            color: #ffffff;
-            letter-spacing: -0.5px;
-        }
-
-        p.subtitle {
-            font-size: 1rem;
-            color: #94a3b8;
-            font-weight: 500;
-        }
-
-        /* App Container Layout */
-        .app-container {
-            width: 100%;
-            max-width: 1150px;
-            display: grid;
-            grid-template-columns: 1fr 300px;
-            gap: 20px;
-            align-items: start;
-        }
-
-        @media (max-width: 960px) {
-            .app-container {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Controls Panel */
-        .top-bar {
-            background: #ffffff;
-            border-radius: var(--radius-main);
-            padding: 14px 20px;
-            margin-bottom: 16px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            box-shadow: var(--shadow-md);
-        }
-
-        .floor-switcher {
-            display: flex;
-            background: #f1f5f9;
-            padding: 4px;
-            border-radius: 12px;
-            gap: 4px;
-        }
-
-        .floor-btn {
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            padding: 8px 18px;
-            font-size: 0.9rem;
-            font-weight: 700;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .floor-btn.active {
-            background: var(--accent-blue);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-        }
-
-        .floor-btn:hover:not(.active) {
-            background: #e2e8f0;
-            color: var(--text-dark);
-        }
-
-        .search-box {
-            position: relative;
-            flex: 1;
-            min-width: 200px;
-            max-width: 320px;
-        }
-
-        .search-box input {
-            width: 100%;
-            padding: 8px 14px 8px 36px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 10px;
-            font-size: 0.88rem;
-            color: var(--text-dark);
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .search-box input:focus {
-            border-color: var(--accent-blue);
-        }
-
-        .search-icon {
-            position: absolute;
-            left: 10px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 16px;
-            height: 16px;
-            fill: #94a3b8;
-        }
-
-        /* Map Canvas Outer Card */
-        .map-card {
-            background: #ffffff;
-            border-radius: var(--radius-main);
-            padding: 16px;
-            box-shadow: var(--shadow-lg);
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .map-viewport {
-            width: 100%;
-            aspect-ratio: 16 / 10.5;
-            min-height: 420px;
-            position: relative;
-            background: #fafafa;
-            border-radius: 12px;
-            border: 2px solid #e2e8f0;
-            overflow: hidden;
-        }
-
-        .floor-layer {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 0.4s ease, transform 0.4s ease;
-            transform: scale(0.98);
-        }
-
-        .floor-layer.active {
-            opacity: 1;
-            visibility: visible;
-            transform: scale(1);
-        }
-
-        svg.map-svg {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        /* SVG Floor Map Styles */
-        .wall {
-            stroke: var(--wall-color);
-            stroke-width: 5;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-            fill: none;
-        }
-
-        .wall-thin {
-            stroke: var(--wall-color);
-            stroke-width: 3;
-            fill: none;
-        }
-
-        .room-bg {
-            fill: #f8fafc;
-            stroke: var(--wall-color);
-            stroke-width: 3;
-            transition: fill 0.2s ease, stroke 0.2s ease;
-        }
-
-        .room-bg:hover {
-            fill: #f1f5f9;
-        }
-
-        .road-area {
-            fill: var(--road-bg);
-        }
-
-        .road-line {
-            stroke: #fbbf24;
-            stroke-width: 2.5;
-            stroke-dasharray: 12 10;
-        }
-
-        .courtyard-area {
-            fill: #f0fdf4;
-            stroke: #86efac;
-            stroke-width: 2;
-            stroke-dasharray: 6 6;
-        }
-
-        /* CET Lab Special Highlight */
-        .cet-lab-box {
-            fill: #eff6ff;
-            stroke: #2563eb;
-            stroke-width: 4;
-            filter: drop-shadow(0 0 10px rgba(37, 99, 235, 0.25));
-            animation: cet-pulse 3s infinite ease-in-out;
-        }
-
-        @keyframes cet-pulse {
-            0%, 100% {
-                stroke: #2563eb;
-                box-shadow: 0 0 0 rgba(37, 99, 235, 0.4);
-            }
-            50% {
-                stroke: #3b82f6;
-                filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.45));
-            }
-        }
-
-        /* Dynamic Route Path Styling */
-        .route-path {
-            fill: none;
-            stroke: var(--path-red);
-            stroke-width: 4;
-            stroke-dasharray: 8 6;
-            stroke-linecap: round;
-            animation: dash-flow 20s linear infinite;
-            filter: drop-shadow(0 2px 4px var(--path-glow));
-        }
-
-        @keyframes dash-flow {
-            to {
-                stroke-dashoffset: -400;
-            }
-        }
-
-        .arrow-head {
-            fill: var(--path-red);
-        }
-
-        /* Clickable Hotspots */
-        .hotspot-interactive {
-            cursor: pointer;
-        }
-
-        .hotspot-interactive:hover .stair-box {
-            fill: #dbeafe !important;
-            stroke: #2563eb !important;
-        }
-
-        .hotspot-interactive:hover .stair-text {
-            fill: #1e40af !important;
-            font-weight: 800;
-        }
-
-        .pulse-badge {
-            animation: badge-bounce 1.8s infinite alternate ease-in-out;
-        }
-
-        @keyframes badge-bounce {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(-4px); }
-        }
-
-        /* Labels & SVG Typography */
-        .svg-label {
-            font-size: 13px;
-            font-weight: 700;
-            fill: var(--text-dark);
-            text-anchor: middle;
-            dominant-baseline: middle;
-            user-select: none;
-            pointer-events: none;
-        }
-
-        .svg-label-sub {
-            font-size: 11px;
-            font-weight: 600;
-            fill: var(--text-muted);
-            text-anchor: middle;
-            dominant-baseline: middle;
-            user-select: none;
-            pointer-events: none;
-        }
-
-        .svg-label-road {
-            font-size: 14px;
-            font-weight: 800;
-            fill: #94a3b8;
-            letter-spacing: 3px;
-            text-anchor: middle;
-            user-select: none;
-        }
-
-        .svg-label-cet {
-            font-size: 16px;
-            font-weight: 800;
-            fill: #1e40af;
-            letter-spacing: 0.5px;
-            text-anchor: middle;
-        }
-
-        /* Sidebar Info & Guidance */
-        .sidebar {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .card {
-            background: #ffffff;
-            color: var(--text-dark);
-            border-radius: var(--radius-main);
-            padding: 18px;
-            box-shadow: var(--shadow-md);
-        }
-
-        .card h2 {
-            font-size: 1.05rem;
-            font-weight: 800;
-            color: var(--text-dark);
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border-bottom: 2px solid #f1f5f9;
-            padding-bottom: 8px;
-        }
-
-        /* Step List */
-        .step-list {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .step-item {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            font-size: 0.85rem;
-            color: #334155;
-            padding: 8px 10px;
-            border-radius: 8px;
-            background: #f8fafc;
-            border-left: 3px solid #cbd5e1;
-            transition: all 0.2s;
-            cursor: pointer;
-        }
-
-        .step-item.active {
-            background: #eff6ff;
-            border-left-color: var(--accent-blue);
-            color: #1e40af;
-            font-weight: 700;
-        }
-
-        .step-item:hover:not(.active) {
-            background: #f1f5f9;
-        }
-
-        .step-num {
-            background: #e2e8f0;
-            color: #475569;
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.75rem;
-            font-weight: 800;
-            flex-shrink: 0;
-        }
-
-        .step-item.active .step-num {
-            background: var(--accent-blue);
-            color: white;
-        }
-
-        /* Legend */
-        .legend-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            font-size: 0.8rem;
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: #475569;
-            font-weight: 600;
-        }
-
-        .legend-color {
-            width: 14px;
-            height: 14px;
-            border-radius: 4px;
-            flex-shrink: 0;
-        }
-
-        .legend-line {
-            width: 20px;
-            height: 3px;
-            border-radius: 2px;
-            flex-shrink: 0;
-        }
-
-        /* Floating Info Drawer / Modal */
-        .room-modal {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            background: #ffffff;
-            color: var(--text-dark);
-            border-radius: 16px;
-            padding: 18px 22px;
-            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.25);
-            max-width: 320px;
-            width: calc(100% - 48px);
-            z-index: 100;
-            transform: translateY(120%);
-            opacity: 0;
-            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-            border: 2px solid #e2e8f0;
-        }
-
-        .room-modal.show {
-            transform: translateY(0);
-            opacity: 1;
-        }
-
-        .room-modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .room-modal-title {
-            font-size: 1.1rem;
-            font-weight: 800;
-            color: #1e3a8a;
-        }
-
-        .room-modal-close {
-            background: #f1f5f9;
-            border: none;
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            font-weight: 800;
-            color: #64748b;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .room-modal-body {
-            font-size: 0.85rem;
-            color: #475569;
-            line-height: 1.4;
-        }
-
-        /* Responsive tweaks */
-        @media (max-width: 640px) {
-            h1 {
-                font-size: 1.5rem;
-            }
-
-            .top-bar {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .search-box {
-                max-width: 100%;
-            }
-
-            .map-viewport {
-                min-height: 340px;
-            }
-
-            .svg-label {
-                font-size: 10px;
-            }
-            .svg-label-sub {
-                font-size: 8px;
-            }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Techfest IIT Bombay Robotics Workshop | Government Polytechnic Mumbai</title>
+  <meta name="description" content="Official Portal for Techfest, IIT Bombay Robotics Workshop at Government Polytechnic Mumbai on 07/09/2026.">
+  <link rel="stylesheet" href="styles.css?v=2.0">
 </head>
 
 <body>
 
-    <header>
-        <div class="header-title-container">
-            <span class="event-badge">Annual Tech Symposium</span>
+  <!-- Header & Nav -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-logo">
+        <div class="brand-icon">🤖</div>
+        <div class="brand-text">
+          <h1>Techfest Robotics</h1>
+          <span>GP Mumbai</span>
         </div>
-        <h1>CET Lab Interactive Venue Map</h1>
-        <p class="subtitle">Follow the directional route markers to navigate to the CET Lab</p>
-    </header>
+      </a>
 
-    <div class="app-container">
-        <!-- Main Map Area -->
-        <div class="map-card">
-            <!-- Navigation Header & Controls -->
-            <div class="top-bar" style="width: 100%;">
-                <div class="floor-switcher">
-                    <button class="floor-btn active" id="btn-ground" onclick="switchFloor('ground')">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-                        Ground Floor
-                    </button>
-                    <button class="floor-btn" id="btn-second" onclick="switchFloor('second')">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
-                        View Second Floor
-                    </button>
-                </div>
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link active">Home</a>
+        <a href="venuemap.html" class="nav-link">Venue Map</a>
+        <a href="grievances.html" class="nav-link">Report Issue</a>
+        <a href="checklist.html" class="nav-link">Attendance</a>
+        <a href="monitor.html" class="nav-link">Monitor</a>
+        <a href="management.html" class="nav-link">Checklists</a>
+        <a href="admin-dash.html" class="nav-link">Admin</a>
+      </nav>
 
-                <div class="search-box">
-                    <svg class="search-icon" viewBox="0 0 24 24"><path d="M21.71 20.29l-5.4-5.39A8 8 0 1 0 15 16.3l5.39 5.39a1 1 0 0 0 1.42 0 1 1 0 0 0 0-1.4remzM10 16a6 6 0 1 1 6-6 6 6 0 0 1-6 6z"/></svg>
-                    <input type="text" id="search-input" placeholder="Search room (e.g. CET Lab, Canteen)..." onkeyup="handleSearch()">
-                </div>
-            </div>
+      <div id="nav-user-badge"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Hero Card - Compact Formal White Theme -->
+    <div class="card" style="border: 1.5px solid #1e3a8a;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px;">
+        <span class="badge badge-info" style="font-size: 0.65rem;">IIT BOMBAY TECHFEST</span>
+        <span class="badge badge-success" style="font-size: 0.65rem;">FREE WORKSHOP</span>
+      </div>
+
+      <h2 style="font-size: 1.35rem; font-weight: 800; color: #1e3a8a; margin-bottom: 6px;">Robotics Workshop 2026</h2>
+      <p style="font-size: 0.85rem; color: #475569; margin-bottom: 14px; line-height: 1.35;">
+        Coordinated by Campus Ambassador at <strong>Government Polytechnic Mumbai</strong>. Practical robotics, hardware setup, motor drivers, and competition prep!
+      </p>
+
+      <!-- Event Info 2-Column Grid on Mobile -->
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+        <div style="background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 0.65rem; color: #64748b; font-weight: 700;">DATE</div>
+          <div style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a;">07/09/2026</div>
+        </div>
+        <div style="background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 0.65rem; color: #64748b; font-weight: 700;">DURATION</div>
+          <div style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a;">2 Hours</div>
+        </div>
+        <div style="background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 0.65rem; color: #64748b; font-weight: 700;">FEE</div>
+          <div style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a;">Free</div>
+        </div>
+      </div>
+    </div>
 
             <!-- SVG Map Canvas -->
             <div class="map-viewport">
@@ -849,107 +313,75 @@
                     </div>
                 </div>
             </div>
+
         </div>
+        <div style="background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 0.65rem; color: #64748b; font-weight: 700;">FEE</div>
+          <div style="font-size: 0.88rem; font-weight: 800; color: #059669;">FREE (Hardware)</div>
+        </div>
+        <div style="background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 0.65rem; color: #64748b; font-weight: 700;">VENUE</div>
+          <div style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a;">CET Lab (2nd Flr)</div>
+        </div>
+      </div>
     </div>
 
-    <!-- Floating Info Drawer / Modal for Room Details -->
-    <div class="room-modal" id="room-modal">
-        <div class="room-modal-header">
-            <h3 class="room-modal-title" id="modal-title">Room Name</h3>
-            <button class="room-modal-close" onclick="closeRoomModal()">&times;</button>
+    <!-- Quick Navigation Cards Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
+      
+      <!-- Venue Direction Map Quick Link -->
+      <div class="card">
+        <div class="card-title">
+          <span>🗺️ Venue Map</span>
+          <span class="badge badge-info">Public</span>
         </div>
-        <div class="room-modal-body">
-            <p id="modal-location" style="font-weight: 700; color: #2563eb; margin-bottom: 4px;">Location</p>
-            <p id="modal-desc">Detailed info about this venue section will appear here.</p>
+        <p class="card-subtitle">
+          Floor-by-floor walking route map leading to CET Lab.
+        </p>
+        <a href="venuemap.html" class="btn btn-primary btn-block">View Map</a>
+      </div>
+
+      <!-- Grievance & Issue Tracking -->
+      <div class="card">
+        <div class="card-title">
+          <span>⚠️ Helpdesk</span>
+          <span class="badge badge-warning">Issues</span>
         </div>
+        <p class="card-subtitle">
+          Report technical, hardware, or logistical issues to coordinators.
+        </p>
+        <a href="grievances.html" class="btn btn-outline btn-block">Report / Track Issue</a>
+      </div>
+
+      <!-- Portal Login -->
+      <div class="card">
+        <div class="card-title">
+          <span>🔐 Staff Login</span>
+          <span class="badge badge-success">Auth</span>
+        </div>
+        <p class="card-subtitle">
+          Sign in with authorized Google account for attendance & checklists.
+        </p>
+        <a href="login.html" class="btn btn-primary btn-block">Staff Portal Login</a>
+      </div>
+
     </div>
 
-    <script>
-        let currentFloor = 'ground';
+  </main>
 
-        function switchFloor(floor) {
-            currentFloor = floor;
-            const groundLayer = document.getElementById('layer-ground');
-            const secondLayer = document.getElementById('layer-second');
-            const btnGround = document.getElementById('btn-ground');
-            const btnSecond = document.getElementById('btn-second');
-            const btnToggleMain = document.getElementById('btn-toggle-main');
+  <!-- Mandatory Footer -->
+  <footer class="app-footer">
+    <div class="footer-text">
+      Designed By Harshvardhan Hajgude | presented by Quantum Coders
+    </div>
+  </footer>
 
-            if (floor === 'ground') {
-                groundLayer.classList.add('active');
-                secondLayer.classList.remove('active');
+  <!-- Firebase Integration Module -->
+  <script type="module">
+    import { guardPageAccess } from "./auth.js";
+    guardPageAccess(["Public"]);
+  </script>
 
-                btnGround.classList.add('active');
-                btnSecond.classList.remove('active');
-                btnToggleMain.textContent = 'View Second Floor';
-                btnToggleMain.onclick = function() { switchFloor('second'); };
-            } else {
-                groundLayer.classList.remove('active');
-                secondLayer.classList.add('active');
-
-                btnGround.classList.remove('active');
-                btnSecond.classList.add('active');
-                btnToggleMain.textContent = 'Back to Ground Floor';
-                btnToggleMain.onclick = function() { switchFloor('ground'); };
-            }
-        }
-
-        function toggleFloor() {
-            if (currentFloor === 'ground') {
-                switchFloor('second');
-            } else {
-                switchFloor('ground');
-            }
-        }
-
-        function showRoomDetails(title, location, description) {
-            document.getElementById('modal-title').textContent = title;
-            document.getElementById('modal-location').textContent = location;
-            document.getElementById('modal-desc').textContent = description;
-
-            const modal = document.getElementById('room-modal');
-            modal.classList.add('show');
-        }
-
-        function closeRoomModal() {
-            const modal = document.getElementById('room-modal');
-            modal.classList.remove('show');
-        }
-
-        function highlightStep(stepNum, floor) {
-            if (currentFloor !== floor) {
-                switchFloor(floor);
-            }
-
-            const items = document.querySelectorAll('.step-item');
-            items.forEach((item, idx) => {
-                if (idx + 1 === stepNum) {
-                    item.classList.add('active');
-                } else {
-                    item.classList.remove('active');
-                }
-            });
-        }
-
-        function handleSearch() {
-            const query = document.getElementById('search-input').value.toLowerCase().trim();
-            if (!query) return;
-
-            if (query.includes('cet') || query.includes('lab') || query.includes('2nd') || query.includes('second')) {
-                switchFloor('second');
-                showRoomDetails('CET LAB', 'Second Floor - Room 204', 'Centre for Excellence in Technology (CET Lab). Target venue for the college event.');
-            } else if (query.includes('canteen') || query.includes('food') || query.includes('snack')) {
-                switchFloor('ground');
-                showRoomDetails('Canteen', 'Ground Floor - Upper Left', 'College Refreshments & Food Court.');
-            } else if (query.includes('gate') || query.includes('road') || query.includes('entrance')) {
-                switchFloor('ground');
-                showRoomDetails('Main Gate', 'Ground Floor Entrance', 'Primary campus entry point from the main road.');
-            } else if (query.includes('stair') || query.includes('step')) {
-                switchFloor('ground');
-                showRoomDetails('Staircase', 'Ground Floor Lower-Left', 'Connects Ground Floor to Second Floor.');
-            }
-        }
-    </script>
 </body>
 
 </html>

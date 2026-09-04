@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grievance & Issue Tracking | Techfest Robotics</title>
+  <meta name="description" content="Issue reporting and resolution management portal for Techfest Robotics Workshop.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="index.html" class="brand-logo">
+        <div class="brand-icon">⚠️</div>
+        <div class="brand-text">
+          <h1>Issue Tracking Desk</h1>
+          <span>Grievance Management</span>
+        </div>
+      </a>
+
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="grievances.html" class="nav-link active">Grievances</a>
+        <a href="checklist.html" class="nav-link">Attendance</a>
+        <a href="monitor.html" class="nav-link">Monitor</a>
+        <a href="management.html" class="nav-link">Checklists</a>
+        <a href="admin-dash.html" class="nav-link">Admin</a>
+      </nav>
+
+      <div id="nav-user-badge"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+      
+      <!-- Issue Submission Form Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>📝 Report a Problem / Issue</span>
+          <span class="badge badge-warning">Public Form</span>
+        </div>
+
+        <form id="grievance-form">
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select id="g-category" class="form-select" required>
+              <option value="Hardware">Hardware / Robotics Kits</option>
+              <option value="Technical">Technical / Software / PCs</option>
+              <option value="Logistics">Logistics / Seating / Power</option>
+              <option value="Infrastructure">Infrastructure / CET Lab</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Location / Workstation No.</label>
+            <input type="text" id="g-location" class="form-input" placeholder="e.g. CET Lab - PC #14 or Main Entry" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Priority Level</label>
+            <select id="g-priority" class="form-select" required>
+              <option value="Low">Low - General Query</option>
+              <option value="Medium" selected>Medium - Minor Disturbance</option>
+              <option value="Critical">Critical - Urgent Workshop Blocker</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Problem Description</label>
+            <textarea id="g-desc" class="form-textarea" rows="3" placeholder="Describe the issue in detail..." required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Attach Photo Evidence (Optional)</label>
+            <input type="file" id="g-photo" accept="image/*" class="form-input" />
+          </div>
+
+          <button type="submit" id="btn-submit-g" class="btn btn-primary btn-block">Submit Issue Report</button>
+        </form>
+        <div id="g-status-msg" style="margin-top: 10px; font-size: 0.85rem; font-weight: 700;"></div>
+      </div>
+
+      <!-- Grievance Lifecycle Management Feed -->
+      <div class="card">
+        <div class="card-title">
+          <span>📋 Reported Issues & Lifecycle</span>
+          <span class="badge badge-info" id="g-count-badge">0 Issues</span>
+        </div>
+
+        <div id="grievances-list" style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px; max-height: 520px; overflow-y: auto;">
+          <p style="color: #64748b; font-style: italic;">Loading reported issues...</p>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Mandatory Footer -->
+  <footer class="app-footer">
+    <div class="footer-text">
+      Designed By Harshvardhan Hajgude | presented by Quantum Coders
+    </div>
+  </footer>
+
+  <!-- Firebase Integration Script -->
+  <script type="module">
+    import { guardPageAccess } from "./auth.js";
+    import { db } from "./firebase-config.js";
+    import { collection, addDoc, updateDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+    // Guard page access
+    guardPageAccess(["Public"]);
+
+    let photoBase64 = "";
+
+    // Image file to Base64 reader
+    document.getElementById("g-photo").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          photoBase64 = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Submit Grievance Form
+    document.getElementById("grievance-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusMsg = document.getElementById("g-status-msg");
+      statusMsg.textContent = "Submitting issue...";
+      statusMsg.style.color = "#2563eb";
+
+      try {
+        await addDoc(collection(db, "grievances"), {
+          category: document.getElementById("g-category").value,
+          location: document.getElementById("g-location").value,
+          priority: document.getElementById("g-priority").value,
+          description: document.getElementById("g-desc").value,
+          photoURL: photoBase64 || "",
+          status: "Reported",
+          timestamp: new Date().toISOString()
+        });
+
+        statusMsg.textContent = "Issue reported successfully!";
+        statusMsg.style.color = "#059669";
+        document.getElementById("grievance-form").reset();
+        photoBase64 = "";
+      } catch (err) {
+        statusMsg.textContent = "Error: " + err.message;
+        statusMsg.style.color = "#dc2626";
+      }
+    });
+
+    // Real-time snapshot of grievances
+    const q = query(collection(db, "grievances"), orderBy("timestamp", "desc"));
+    onSnapshot(collection(db, "grievances"), (snapshot) => {
+      const container = document.getElementById("grievances-list");
+      container.innerHTML = "";
+      document.getElementById("g-count-badge").textContent = `${snapshot.size} Issues`;
+
+      if (snapshot.empty) {
+        container.innerHTML = "<p style='color:#64748b; font-style:italic;'>No issues reported yet.</p>";
+        return;
+      }
+
+      snapshot.forEach((docSnap) => {
+        const item = docSnap.data();
+        const id = docSnap.id;
+
+        const card = document.createElement("div");
+        card.style.background = "#f8fafc";
+        card.style.border = "1.5px solid #e2e8f0";
+        card.style.borderRadius = "10px";
+        card.style.padding = "12px 14px";
+
+        const badgeClass = item.status === "Resolved" ? "badge-success" : (item.status === "In Progress" ? "badge-info" : "badge-warning");
+        const priorityColor = item.priority === "Critical" ? "#dc2626" : (item.priority === "Medium" ? "#d97706" : "#2563eb");
+
+        card.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong style="color: #0f172a;">[${item.category}] ${item.location}</strong>
+            <span class="badge ${badgeClass}">${item.status || 'Reported'}</span>
+          </div>
+          <p style="font-size: 0.88rem; color: #334155; margin-bottom: 8px;">${item.description}</p>
+          ${item.photoURL ? `<img src="${item.photoURL}" style="max-width: 100%; height: 120px; object-fit: cover; border-radius: 6px; margin-bottom: 8px;" />` : ''}
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #64748b;">
+            <span>Priority: <strong style="color: ${priorityColor};">${item.priority}</strong></span>
+            <span>${new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+          </div>
+          
+          <!-- Lifecycle Action Buttons for Staff -->
+          <div style="display: flex; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+            <button class="btn btn-sm btn-outline" onclick="window.updateGrievanceStatus('${id}', 'In Progress')">Mark In Progress</button>
+            <button class="btn btn-sm btn-success" onclick="window.updateGrievanceStatus('${id}', 'Resolved')">Resolve Issue</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    });
+
+    window.updateGrievanceStatus = async function(id, newStatus) {
+      try {
+        const ref = doc(db, "grievances", id);
+        await updateDoc(ref, {
+          status: newStatus,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        alert("Failed to update status: " + err.message);
+      }
+    };
+  </script>
+
+</body>
+
+</html>
