@@ -11,6 +11,14 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    match /student_grievances/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /team_grievances/{document=**} {
+      allow read, write: if true;
+    }
+
     match /grievances/{document=**} {
       allow read, write: if true;
     }
