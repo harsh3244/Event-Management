@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard | Techfest Robotics</title>
   <meta name="description" content="Global Administrative Monitoring and Management Portal.">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2.0">
 </head>
 
 <body>
@@ -38,9 +38,9 @@
   <!-- Main Content -->
   <main class="main-content">
 
-    <div style="margin-bottom: 20px;">
-      <h2 style="font-size: 1.6rem; font-weight: 800;">Global System Control</h2>
-      <p style="color: #94a3b8; font-size: 0.9rem;">Manage roles, bulk import student data via CSV, and monitor operations.</p>
+    <div style="margin-bottom: 16px;">
+      <h2 style="font-size: 1.5rem; font-weight: 800; color: #1e3a8a;">Global System Control</h2>
+      <p style="color: #64748b; font-size: 0.85rem;">Manage team roles, bulk import student data via CSV, and monitor operations.</p>
     </div>
 
     <!-- Metrics Summary Cards -->
@@ -59,7 +59,48 @@
       </div>
       <div class="metric-card" style="border-left-color: #dc2626;">
         <div class="metric-val" id="admin-total-users">11</div>
-        <div class="metric-lbl">Assigned Team Staff</div>
+        <div class="metric-lbl">Team Members</div>
+      </div>
+    </div>
+
+    <!-- Role Assignment Portal -->
+    <div class="card">
+      <div class="card-title">
+        <span>👥 Team Role Assignments & Permissions</span>
+        <span class="badge badge-success">RBAC Control</span>
+      </div>
+
+      <!-- Add New Member Role Form -->
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <input type="email" id="role-email-input" class="form-input" placeholder="Enter new user Google email..." style="flex: 1; min-width: 200px;" />
+        <select id="role-select-input" class="form-select" style="width: 170px;">
+          <option value="Main Admin">Main Admin</option>
+          <option value="Semi-Admin">Semi-Admin</option>
+          <option value="Manager">Manager</option>
+          <option value="Monitor">Monitor</option>
+          <option value="Attendance">Attendance</option>
+          <option value="Grievance">Grievance</option>
+          <option value="Grievance/Media">Grievance/Media</option>
+        </select>
+        <button id="btn-assign-role" class="btn btn-primary btn-sm">Assign Role</button>
+      </div>
+      <div id="role-status-msg" style="margin-bottom: 10px; font-size: 0.8rem; font-weight: 700;"></div>
+
+      <!-- Interactive Team Roles Table -->
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Team Member</th>
+              <th>Email Address</th>
+              <th>Assigned Role Dropdown</th>
+              <th style="width: 110px; text-align: center;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="team-roles-table-body">
+            <!-- Dynamic Role Rows -->
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -73,51 +114,12 @@
         Upload a CSV file containing student records formatted as: <code>Name, Enrollment No, Department</code>
       </p>
 
-      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px;">
-        <input type="file" id="csv-file-input" accept=".csv" class="form-input" style="max-width: 320px;" />
-        <button id="btn-import-csv" class="btn btn-primary">Import CSV to Firestore</button>
-        <button id="btn-seed-sample" class="btn btn-outline">Load Sample 10 Students</button>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;">
+        <input type="file" id="csv-file-input" accept=".csv" class="form-input" style="max-width: 280px;" />
+        <button id="btn-import-csv" class="btn btn-primary btn-sm">Import CSV to Firestore</button>
+        <button id="btn-seed-sample" class="btn btn-outline btn-sm">Load Sample 10 Students</button>
       </div>
-      <div id="csv-import-status" style="font-size: 0.85rem; font-weight: 700;"></div>
-    </div>
-
-    <!-- Role Assignment Portal -->
-    <div class="card">
-      <div class="card-title">
-        <span>👥 Team Role Assignments & Permissions</span>
-        <span class="badge badge-success">RBAC Control</span>
-      </div>
-
-      <!-- Add/Update Role Form -->
-      <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; background: #f8fafc; padding: 14px; border-radius: 10px;">
-        <input type="email" id="role-email-input" class="form-input" placeholder="User Google Email (e.g. user@gmail.com)" style="flex: 1; min-width: 220px;" />
-        <select id="role-select-input" class="form-select" style="width: 180px;">
-          <option value="Main Admin">Main Admin</option>
-          <option value="Semi-Admin">Semi-Admin</option>
-          <option value="Manager">Manager</option>
-          <option value="Monitor">Monitor</option>
-          <option value="Attendance">Attendance</option>
-          <option value="Grievance">Grievance</option>
-          <option value="Grievance/Media">Grievance/Media</option>
-        </select>
-        <button id="btn-assign-role" class="btn btn-primary">Assign Role</button>
-      </div>
-
-      <div class="table-wrapper">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Team Member Name</th>
-              <th>Email Address</th>
-              <th>Assigned Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="team-roles-table-body">
-            <!-- Dynamic Role Rows -->
-          </tbody>
-        </table>
-      </div>
+      <div id="csv-import-status" style="font-size: 0.8rem; font-weight: 700;"></div>
     </div>
 
   </main>
@@ -138,6 +140,16 @@
     // Guard page access for Admins only
     guardPageAccess(["Main Admin", "Semi-Admin"]);
 
+    const ALL_ROLE_OPTIONS = [
+      "Main Admin",
+      "Semi-Admin",
+      "Manager",
+      "Monitor",
+      "Attendance",
+      "Grievance",
+      "Grievance/Media"
+    ];
+
     // Initialize metrics listeners
     onSnapshot(collection(db, "students"), (snap) => {
       let total = snap.size;
@@ -157,69 +169,108 @@
       document.getElementById("admin-pending-grievances").textContent = pending;
     });
 
-    // Render Team Roles Table
-    async function loadTeamRoles() {
+    // Real-time snapshot listener on users collection
+    onSnapshot(collection(db, "users"), (snap) => {
+      const firestoreUsers = {};
+      snap.forEach((docSnap) => {
+        firestoreUsers[docSnap.id.toLowerCase()] = docSnap.data();
+      });
+      renderTeamRolesTable(firestoreUsers);
+    });
+
+    function renderTeamRolesTable(firestoreUsers = {}) {
       const tbody = document.getElementById("team-roles-table-body");
-      tbody.innerHTML = "<tr><td colspan='4'>Loading role assignments...</td></tr>";
+      const defaultEmails = Object.keys(DEFAULT_ROLES);
+      const fsEmails = Object.keys(firestoreUsers);
+      const allEmails = Array.from(new Set([...defaultEmails, ...fsEmails]));
 
-      try {
-        const querySnap = await getDocs(collection(db, "users"));
-        const firestoreUsers = {};
-        querySnap.forEach((d) => {
-          firestoreUsers[d.id] = d.data();
+      document.getElementById("admin-total-users").textContent = allEmails.length;
+      tbody.innerHTML = "";
+
+      allEmails.forEach((email) => {
+        const u = firestoreUsers[email] || {};
+        const currentRole = u.role || DEFAULT_ROLES[email] || "Student";
+        const name = u.name || email.split("@")[0];
+
+        const tr = document.createElement("tr");
+
+        let selectHTML = `<select class="form-select" style="padding: 4px 8px; font-size: 0.8rem; font-weight: 700;" onchange="window.updateUserRoleDirectly('${email}', this.value)">`;
+        ALL_ROLE_OPTIONS.forEach(roleOpt => {
+          const selected = (roleOpt === currentRole) ? "selected" : "";
+          selectHTML += `<option value="${roleOpt}" ${selected}>${roleOpt}</option>`;
         });
+        selectHTML += `</select>`;
 
-        const allEmails = Array.from(new Set([...Object.keys(DEFAULT_ROLES), ...Object.keys(firestoreUsers)]));
-        tbody.innerHTML = "";
-
-        allEmails.forEach((email) => {
-          const u = firestoreUsers[email] || {};
-          const role = u.role || DEFAULT_ROLES[email] || "Student";
-          const name = u.name || email.split("@")[0];
-
-          const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td><strong>${name}</strong></td>
-            <td>${email}</td>
-            <td><span class="badge badge-info">${role}</span></td>
-            <td>
-              <button class="btn btn-sm btn-outline" onclick="window.editRole('${email}', '${role}')">Edit</button>
-            </td>
-          `;
-          tbody.appendChild(tr);
-        });
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan='4' style='color:red;'>Error loading roles: ${err.message}</td></tr>`;
-      }
+        tr.innerHTML = `
+          <td><strong>${name}</strong></td>
+          <td><code>${email}</code></td>
+          <td>${selectHTML}</td>
+          <td style="text-align: center;" id="status-tag-${email.replace(/[^a-zA-Z0-9]/g, '')}">
+            <span class="badge badge-info">${currentRole}</span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
-    loadTeamRoles();
+    // Direct role update in Firestore
+    window.updateUserRoleDirectly = async function(email, newRole) {
+      const cleanEmail = email.toLowerCase().trim();
+      const statusId = "status-tag-" + cleanEmail.replace(/[^a-zA-Z0-9]/g, '');
+      const statusTag = document.getElementById(statusId);
 
-    // Assign Role Handler
+      if (statusTag) {
+        statusTag.innerHTML = `<span class="badge badge-warning">Saving...</span>`;
+      }
+
+      try {
+        await setDoc(doc(db, "users", cleanEmail), {
+          email: cleanEmail,
+          role: newRole,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        if (statusTag) {
+          statusTag.innerHTML = `<span class="badge badge-success">Saved ✓</span>`;
+          setTimeout(() => {
+            statusTag.innerHTML = `<span class="badge badge-info">${newRole}</span>`;
+          }, 1500);
+        }
+      } catch (err) {
+        console.error("Error updating role:", err);
+        alert("Failed to update role in Firestore: " + err.message);
+      }
+    };
+
+    // Assign Role Form Button Handler
     document.getElementById("btn-assign-role").addEventListener("click", async () => {
       const email = document.getElementById("role-email-input").value.toLowerCase().trim();
       const role = document.getElementById("role-select-input").value;
+      const msg = document.getElementById("role-status-msg");
 
       if (!email) {
-        alert("Please enter a valid user email.");
+        alert("Please enter a valid user Google email.");
         return;
       }
 
-      await setDoc(doc(db, "users", email), {
-        email: email,
-        role: role,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
+      msg.textContent = `Assigning ${role} to ${email}...`;
+      msg.style.color = "#2563eb";
 
-      alert(`Successfully updated role for ${email} to ${role}`);
-      document.getElementById("role-email-input").value = "";
-      loadTeamRoles();
+      try {
+        await setDoc(doc(db, "users", email), {
+          email: email,
+          role: role,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        msg.textContent = `✓ Successfully assigned ${role} to ${email}!`;
+        msg.style.color = "#059669";
+        document.getElementById("role-email-input").value = "";
+      } catch (err) {
+        msg.textContent = `Error: ${err.message}`;
+        msg.style.color = "#dc2626";
+      }
     });
-
-    window.editRole = function(email, currentRole) {
-      document.getElementById("role-email-input").value = email;
-      document.getElementById("role-select-input").value = currentRole;
-    };
 
     // CSV Import Logic
     document.getElementById("btn-import-csv").addEventListener("click", () => {
@@ -245,7 +296,6 @@
           let count = 0;
 
           for (let i = 0; i < lines.length; i++) {
-            // Skip header if present
             if (i === 0 && lines[i].toLowerCase().includes("name")) continue;
 
             const parts = lines[i].split(",").map(p => p.trim());
@@ -269,7 +319,7 @@
           }
 
           await batch.commit();
-          statusDiv.textContent = `Successfully imported ${count} student records!`;
+          statusDiv.textContent = `✓ Successfully imported ${count} student records!`;
           statusDiv.style.color = "#059669";
         } catch (err) {
           statusDiv.textContent = `Import Error: ${err.message}`;

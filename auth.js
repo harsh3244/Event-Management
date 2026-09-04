@@ -2,7 +2,7 @@ import { auth, googleProvider, db } from "./firebase-config.js";
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
-// Default Authorized Team Email-to-Role dictionary
+// Default Authorized Team Email-to-Role dictionary (Fallback)
 export const DEFAULT_ROLES = {
   "harshvardhanhajgude3244u@gmail.com": "Main Admin",
   "harshhajgude3244u@gmail.com": "Main Admin",
@@ -20,28 +20,23 @@ export const DEFAULT_ROLES = {
 };
 
 /**
- * Determine user role from default dictionary or Firestore
+ * Determine user role from Firestore FIRST, then fallback to dictionary
  */
 export async function getUserRole(email) {
   if (!email) return "Student";
   const cleanEmail = email.toLowerCase().trim();
 
-  // Instant dictionary lookup for team members
-  if (DEFAULT_ROLES[cleanEmail]) {
-    return DEFAULT_ROLES[cleanEmail];
-  }
-
   try {
     const userRef = doc(db, "users", cleanEmail);
     const userSnap = await getDoc(userRef);
-    if (userSnap.exists() && userSnap.data().role) {
+    if (userSnap.exists() && userSnap.data() && userSnap.data().role) {
       return userSnap.data().role;
     }
   } catch (err) {
-    console.warn("Firestore role fetch info:", err);
+    console.warn("Firestore role check fallback:", err);
   }
 
-  return "Student";
+  return DEFAULT_ROLES[cleanEmail] || "Student";
 }
 
 /**
