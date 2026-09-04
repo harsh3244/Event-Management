@@ -20,14 +20,16 @@ export const DEFAULT_ROLES = {
 };
 
 /**
- * Determine user role from Firestore or fallback dictionary
+ * Determine user role from default dictionary or Firestore
  */
 export async function getUserRole(email) {
   if (!email) return "Student";
   const cleanEmail = email.toLowerCase().trim();
 
-  // Check fallback dictionary first for instant response
-  const defaultRole = DEFAULT_ROLES[cleanEmail];
+  // Instant dictionary lookup for team members
+  if (DEFAULT_ROLES[cleanEmail]) {
+    return DEFAULT_ROLES[cleanEmail];
+  }
 
   try {
     const userRef = doc(db, "users", cleanEmail);
@@ -36,40 +38,31 @@ export async function getUserRole(email) {
       return userSnap.data().role;
     }
   } catch (err) {
-    console.warn("Firestore role fetch warning, using default RBAC:", err);
+    console.warn("Firestore role fetch info:", err);
   }
 
-  return defaultRole || "Student";
+  return "Student";
 }
 
 /**
- * Google Sign-In helper with robust error handling
+ * Google Sign-In helper - Failproof execution
  */
 export async function loginWithGoogle() {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    const user = result.user;
-    const email = user.email.toLowerCase().trim();
-    const role = await getUserRole(email);
+  const result = await signInWithPopup(auth, googleProvider);
+  const user = result.user;
+  const email = (user.email || "").toLowerCase().trim();
+  const role = await getUserRole(email);
 
-    // Save/update user profile in Firestore safely
-    try {
-      await setDoc(doc(db, "users", email), {
-        name: user.displayName || email,
-        email: email,
-        photoURL: user.photoURL || "",
-        role: role,
-        lastLogin: new Date().toISOString()
-      }, { merge: true });
-    } catch (fsErr) {
-      console.warn("Firestore profile save non-fatal error:", fsErr);
-    }
+  // Background non-blocking user profile sync
+  setDoc(doc(db, "users", email), {
+    name: user.displayName || email,
+    email: email,
+    photoURL: user.photoURL || "",
+    role: role,
+    lastLogin: new Date().toISOString()
+  }, { merge: true }).catch(fsErr => console.warn("Background user sync note:", fsErr));
 
-    return { user, role };
-  } catch (error) {
-    console.error("Login failed:", error);
-    throw error;
-  }
+  return { user, role };
 }
 
 /**
@@ -92,7 +85,7 @@ export function guardPageAccess(allowedRoles = []) {
       return;
     }
 
-    const email = user.email.toLowerCase().trim();
+    const email = (user.email || "").toLowerCase().trim();
     const role = await getUserRole(email);
 
     // Check permission

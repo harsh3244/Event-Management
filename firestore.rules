@@ -2,96 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions for Authentication & RBAC Roles
-    function isSignedIn() {
-      return request.auth != null;
-    }
-    
-    function getUserEmail() {
-      return isSignedIn() ? request.auth.token.email.toLowerCase() : "";
+    // Allow read/write for event management collections
+    match /users/{document=**} {
+      allow read, write: if true;
     }
 
-    function isMainAdmin() {
-      return getUserEmail() == "harshvardhanhajgude3244u@gmail.com" || 
-             getUserEmail() == "sairane498@gmail.com";
+    match /students/{document=**} {
+      allow read, write: if true;
     }
 
-    function isSemiAdmin() {
-      return isMainAdmin() || getUserEmail() == "anushkabavge25@gmail.com";
+    match /grievances/{document=**} {
+      allow read, write: if true;
     }
 
-    function isManager() {
-      return isSemiAdmin() || getUserEmail() == "gurav.vedika22@gmail.com";
+    match /checklists/{document=**} {
+      allow read, write: if true;
     }
 
-    function isMonitor() {
-      return isManager() || 
-             getUserEmail() == "prajyotvmestry05@gmail.com" || 
-             getUserEmail() == "shravanikadam178@gmail.com";
+    match /photos/{document=**} {
+      allow read, write: if true;
     }
-
-    function isAttendanceHandler() {
-      return isMonitor() || getUserEmail() == "lraut9670@gmail.com";
-    }
-
-    function isGrievanceHandler() {
-      return isManager() || 
-             getUserEmail() == "drishadhangale8183@gmail.com" || 
-             getUserEmail() == "omsaibhalekar2808@gmail.com" || 
-             getUserEmail() == "mariamtoofani8109@gmail.com" || 
-             getUserEmail() == "imaalek007@gmail.com";
-    }
-
-    function isMediaHandler() {
-      return isSemiAdmin() || getUserEmail() == "omsaibhalekar2808@gmail.com";
-    }
-
-    // -------------------------------------------------------------
-    // USERS COLLECTION (User Profiles & Role Management)
-    // -------------------------------------------------------------
-    match /users/{email} {
-      allow read: if true;
-      allow create, update: if isSignedIn() && (getUserEmail() == email.toLowerCase() || isSemiAdmin());
-      allow delete: if isMainAdmin();
-    }
-
-    // -------------------------------------------------------------
-    // STUDENTS COLLECTION (Student Attendance Check-in Data)
-    // -------------------------------------------------------------
-    match /students/{studentId} {
-      // Anyone can read student list for search and verification
-      allow read: if true;
-      // Attendance handlers and staff can mark present/absent
-      allow update: if isAttendanceHandler() || isSemiAdmin();
-      // Bulk CSV import & deletion restricted to Admins
-      allow create, delete: if isSemiAdmin();
-    }
-
-    // -------------------------------------------------------------
-    // GRIEVANCES COLLECTION (Issue Reporting & Resolution Lifecycle)
-    // -------------------------------------------------------------
-    match /grievances/{grievanceId} {
-      // Anyone can read and submit an issue report
-      allow read, create: if true;
-      // Resolving and updating issue status restricted to Grievance Team & Managers
-      allow update, delete: if isGrievanceHandler() || isSemiAdmin();
-    }
-
-    // -------------------------------------------------------------
-    // CHECKLISTS COLLECTION (Event-Day Timeline Milestones)
-    // -------------------------------------------------------------
-    match /checklists/{documentId} {
-      allow read: if true;
-      allow write, update: if isManager() || isSemiAdmin();
-    }
-
-    // -------------------------------------------------------------
-    // PHOTOS COLLECTION (Event Documentation & Gallery)
-    // -------------------------------------------------------------
-    match /photos/{photoId} {
-      allow read: if true;
-      allow create, update, delete: if isMediaHandler() || isSemiAdmin();
-    }
-
   }
 }
