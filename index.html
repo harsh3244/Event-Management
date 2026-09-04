@@ -610,121 +610,93 @@
                 <div class="floor-layer active" id="layer-ground">
                     <svg class="map-svg" viewBox="0 0 1000 650" xmlns="http://www.w3.org/2000/svg">
                         <defs>
-                            <!-- Arrowhead marker definition -->
                             <marker id="arrow-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                                 <path d="M 0 1 L 10 5 L 0 9 z" class="arrow-head" />
                             </marker>
-                            <!-- Drop shadow filter -->
                             <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
                                 <feDropShadow dx="2" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.15"/>
                             </filter>
                         </defs>
 
                         <!-- Outside Area: Road on Far Left -->
-                        <rect x="0" y="0" width="110" height="650" class="road-area" />
-                        <line x1="55" y1="0" x2="55" y2="650" class="road-line" />
-                        <text x="55" y="325" class="svg-label-road" transform="rotate(-90, 55, 325)">ROAD</text>
+                        <rect x="20" y="0" width="60" height="650" class="road-area" />
+                        <line x1="50" y1="0" x2="50" y2="650" class="road-line" />
+                        <text x="50" y="325" class="svg-label-road" transform="rotate(-90, 50, 325)">ROAD</text>
 
                         <!-- Main Gate Entrance -->
-                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Gate', 'Ground Floor Entrance', 'Primary entrance from the main road into the campus complex.')">
-                            <rect x="105" y="270" width="16" height="110" fill="#fbbf24" rx="4" />
-                            <text x="135" y="325" class="svg-label" style="text-anchor: start; fill: #d97706; font-weight: 800;">MAIN GATE</text>
-                            <!-- Gate Entrance Arch Indicator -->
-                            <path d="M 110 290 L 140 290" stroke="#d97706" stroke-width="3" stroke-dasharray="3 3"/>
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Gate', 'Ground Floor Entrance', 'Primary entrance from the main road.')">
+                            <rect x="80" y="100" width="20" height="80" fill="#fbbf24" rx="4" />
+                            <text x="70" y="140" class="svg-label" style="text-anchor: end; fill: #d97706; font-weight: 800;">MAIN GATE</text>
                         </g>
+                        
+                        <!-- Outer Wall -->
+                        <path d="M 100 100 L 850 100 L 850 430 L 600 430 L 600 630 L 220 630 L 220 550" class="wall" fill="#ffffff" filter="url(#shadow)"/>
 
-                        <!-- Main Building Perimeter Outer Wall -->
-                        <rect x="180" y="40" width="760" height="570" fill="#ffffff" stroke="var(--wall-color)" stroke-width="6" rx="12" filter="url(#shadow)"/>
-
+                        <!-- Inner Wall (Courtyard boundary) -->
+                        <path d="M 100 180 L 770 180 L 770 350 L 520 350 L 520 550 L 300 550" class="wall" fill="#f8fafc" />
+                        
+                        <!-- End of stairs wall (vertical line closing the corridor) -->
+                        <line x1="220" y1="550" x2="300" y2="550" class="wall" />
+                        
                         <!-- Central Open Ground / Courtyard -->
-                        <rect x="280" y="190" width="530" height="320" class="courtyard-area" rx="12" />
-                        <!-- Tree icons on Courtyard -->
-                        <circle cx="330" cy="240" r="16" fill="#86efac" opacity="0.7"/>
-                        <circle cx="740" cy="460" r="18" fill="#86efac" opacity="0.7"/>
-                        <circle cx="340" cy="450" r="14" fill="#86efac" opacity="0.7"/>
-                        <text x="545" y="340" class="svg-label" style="fill: #047857; font-size: 16px; font-weight: 800;">OPEN GROUND / COURTYARD</text>
+                        <rect x="150" y="200" width="350" height="130" class="courtyard-area" rx="12" />
+                        <text x="325" y="265" class="svg-label" style="fill: #047857; font-size: 16px; font-weight: 800;">GROUND</text>
 
-                        <!-- Canteen (Upper-Left area near corridor) -->
-                        <g class="hotspot-interactive" onclick="showRoomDetails('Canteen', 'Ground Floor - Upper Left', 'College Food Court & Refreshment Zone serving hot meals, snacks, and drinks.')">
-                            <rect x="195" y="55" width="150" height="90" class="room-bg" rx="6" />
-                            <text x="270" y="92" class="svg-label">Canteen</text>
-                            <text x="270" y="112" class="svg-label-sub">Food & Drinks</text>
-                            <!-- Coffee cup icon -->
-                            <path d="M 230 85 h 10 v 10 a 5 5 0 0 1 -5 5 a 5 5 0 0 1 -5 -5 z" fill="none" stroke="#64748b" stroke-width="2"/>
+                        <!-- Canteen -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Canteen', 'Ground Floor', 'College Food Court.')">
+                            <rect x="200" y="20" width="150" height="80" class="room-bg" rx="6" />
+                            <text x="275" y="55" class="svg-label">Canteen</text>
+                            <path d="M 265 65 h 20 v -2" stroke="var(--wall-color)" stroke-width="2"/>
                         </g>
 
-                        <!-- Corridors Architecture -->
-                        <!-- Upper Corridor -->
-                        <line x1="345" y1="145" x2="925" y2="145" class="wall" />
-                        <text x="730" y="98" class="svg-label-sub" style="font-size: 12px; font-weight: 700;">Upper Corridor</text>
-
-                        <!-- Main Entry of Building (at top side of open ground) -->
-                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Entry', 'Ground Floor Center', 'Main architectural portal connecting the courtyard to the main upper corridor.')">
-                            <rect x="490" y="140" width="130" height="55" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5" rx="6" />
-                            <text x="555" y="168" class="svg-label" style="fill: #0369a1; font-weight: 800;">MAIN ENTRY</text>
+                        <!-- Main entry doors -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('Main Entry', 'Ground Floor', 'Main doors to the courtyard.')">
+                            <path d="M 400 180 Q 420 200 440 180 M 440 180 Q 460 200 480 180" fill="none" stroke="#0284c7" stroke-width="3"/>
+                            <text x="440" y="210" class="svg-label-sub">Main Entry</text>
                         </g>
 
-                        <!-- Staircase at Upper Center of Corridor (Stairs to 2nd Floor) -->
-                        <g class="hotspot-interactive" onclick="showRoomDetails('Staircase (Upper Center)', 'Ground Floor Upper Corridor', 'Central stairwell leading to the 2nd Floor administrative & lab wing.')">
-                            <rect x="490" y="55" width="130" height="85" fill="#f1f5f9" stroke="var(--wall-color)" stroke-width="2" rx="4" />
-                            <!-- Stair lines -->
-                            <line x1="490" y1="70" x2="620" y2="70" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="490" y1="82" x2="620" y2="82" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="490" y1="94" x2="620" y2="94" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="490" y1="106" x2="620" y2="106" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="490" y1="118" x2="620" y2="118" stroke="#94a3b8" stroke-width="1.5"/>
-                            <text x="555" y="44" class="svg-label" style="font-size: 11px;">Stairs to 2nd Floor</text>
-                        </g>
+                        <!-- CS Dept Arrow -->
+                        <text x="810" y="40" class="svg-label-sub">CS Dept</text>
+                        <path d="M 800 90 L 800 60 M 820 90 L 820 60" stroke="#64748b" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#arrow-red)"/>
+                        <rect x="780" y="80" width="60" height="20" fill="#f1f5f9" />
+                        <line x1="780" y1="100" x2="840" y2="100" class="wall" stroke-dasharray="10 10"/>
 
-                        <!-- Right Corridor (Long corridor) -->
-                        <line x1="825" y1="145" x2="825" y2="525" class="wall" />
-                        <text x="875" y="340" class="svg-label-sub" transform="rotate(90, 875, 340)" style="font-size: 12px; font-weight: 700;">Long Right Corridor</text>
-
-                        <!-- Bottom Corridor -->
-                        <line x1="195" y1="525" x2="825" y2="525" class="wall" />
-
-                        <!-- Bottom-Left Staircase Hotspot ("Go to 2nd Floor") -->
+                        <!-- Bottom-Left Staircase -->
                         <g class="hotspot-interactive" onclick="switchFloor('second')" id="ground-stair-hotspot">
-                            <rect x="195" y="525" width="150" height="75" fill="#dbeafe" stroke="#2563eb" stroke-width="3" rx="8" class="stair-box" />
-                            <!-- Stair step lines -->
-                            <line x1="195" y1="540" x2="345" y2="540" stroke="#3b82f6" stroke-width="1.5" />
-                            <line x1="195" y1="555" x2="345" y2="555" stroke="#3b82f6" stroke-width="1.5" />
-                            <line x1="195" y1="570" x2="345" y2="570" stroke="#3b82f6" stroke-width="1.5" />
-                            <line x1="195" y1="585" x2="345" y2="585" stroke="#3b82f6" stroke-width="1.5" />
-                            <text x="270" y="562" class="svg-label stair-text" style="fill: #1d4ed8; font-size: 13px; font-weight: 800;">Go to 2nd Floor</text>
-                            <text x="270" y="582" class="svg-label-sub" style="fill: #2563eb; font-size: 10px; font-weight: 700;">(Click to Ascend)</text>
-                            <!-- Up Arrow Icon -->
-                            <path d="M 270 534 L 264 542 H 276 Z" fill="#2563eb"/>
+                            <rect x="220" y="550" width="80" height="80" fill="#dbeafe" stroke="#2563eb" stroke-width="3" rx="4" class="stair-box" />
+                            <line x1="220" y1="566" x2="300" y2="566" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="220" y1="582" x2="300" y2="582" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="220" y1="598" x2="300" y2="598" stroke="#3b82f6" stroke-width="1.5" />
+                            <line x1="220" y1="614" x2="300" y2="614" stroke="#3b82f6" stroke-width="1.5" />
+                            <circle cx="180" cy="590" r="20" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+                            <text x="180" y="586" class="svg-label-sub" style="font-size:10px">Press</text>
+                            <text x="180" y="598" class="svg-label-sub" style="font-size:10px">here</text>
                         </g>
 
-                        <!-- VISITOR WALKING ROUTE (Dotted Path with Directional Arrows) -->
-                        <!-- Route: Main Gate -> Main Entry -> Upper Corridor -> Turn Right -> Long Right Corridor -> Turn Left at Corner -> Reach Bottom Staircase -->
+                        <!-- VISITOR WALKING ROUTE -->
                         <path class="route-path" marker-end="url(#arrow-red)" d="
-                            M 120 325 
-                            L 555 325 
-                            L 555 170 
-                            L 555 110 
-                            L 870 110 
-                            L 870 560 
-                            L 355 560
+                            M 100 140 
+                            L 810 140 
+                            L 810 390 
+                            L 560 390 
+                            L 560 590 
+                            L 320 590
                         " />
 
-                        <!-- Directional Arrowhead Markers along the path -->
-                        <path d="M 320 325 L 332 325" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 555 240 L 555 225" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 700 110 L 715 110" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 870 320 L 870 335" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 580 560 L 565 560" stroke="none" marker-end="url(#arrow-red)"/>
-
+                        <!-- Directional Arrowhead Markers -->
+                        <path d="M 450 140 L 465 140" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 810 260 L 810 275" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 680 390 L 665 390" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 560 490 L 560 505" stroke="none" marker-end="url(#arrow-red)"/>
+                        
                         <!-- Start Pin Marker -->
-                        <g transform="translate(120, 325)" class="pulse-badge">
+                        <g transform="translate(100, 140)" class="pulse-badge">
                             <circle r="12" fill="#ef4444" opacity="0.3"/>
                             <circle r="6" fill="#ef4444"/>
-                            <text x="0" y="-14" class="svg-label" style="fill: #dc2626; font-size: 11px; font-weight: 800;">START</text>
+                            <text x="0" y="-18" class="svg-label" style="fill: #dc2626; font-size: 11px; font-weight: 800;">START</text>
                         </g>
                     </svg>
                 </div>
-
 
                 <!-- ==================== SECOND FLOOR SVG ==================== -->
                 <div class="floor-layer" id="layer-second">
@@ -735,71 +707,58 @@
                             </marker>
                         </defs>
 
-                        <!-- Outer Wall (Matches 2nd floor silhouette) -->
-                        <rect x="180" y="40" width="760" height="570" fill="#ffffff" stroke="var(--wall-color)" stroke-width="6" rx="12" filter="url(#shadow)"/>
+                        <!-- Outer Wall -->
+                        <path d="M 250 150 L 750 150 L 750 530 L 250 530" class="wall" fill="#ffffff" filter="url(#shadow)"/>
+                        
+                        <!-- Inner Wall (U-shape corridor) -->
+                        <path d="M 330 230 L 670 230 L 670 450 L 250 450" class="wall" fill="#f8fafc"/>
+                        
+                        <!-- Classrooms/Rooms area -->
+                        <rect x="330" y="230" width="340" height="220" fill="#f8fafc" stroke="var(--wall-color)" stroke-width="2" stroke-dasharray="4 4" />
+                        <text x="500" y="340" class="svg-label-sub" style="font-size: 14px;">Open to Below / Classrooms</text>
 
-                        <!-- Inner Atrium / Open Lightwell -->
-                        <rect x="360" y="160" width="440" height="260" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 4" rx="8" />
-                        <text x="580" y="290" class="svg-label-sub" style="font-size: 14px;">Central Atrium (Open to Below)</text>
-
-                        <!-- 2nd Floor Corridors -->
-                        <line x1="340" y1="145" x2="925" y2="145" class="wall-thin" />
-                        <line x1="825" y1="145" x2="825" y2="440" class="wall-thin" />
-
-                        <!-- Staircase Arrival at Left Side -->
+                        <!-- Staircase Arrival -->
                         <g class="hotspot-interactive" onclick="switchFloor('ground')">
-                            <rect x="195" y="320" width="130" height="100" fill="#f1f5f9" stroke="var(--wall-color)" stroke-width="3" rx="6" />
-                            <line x1="195" y1="340" x2="325" y2="340" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="195" y1="360" x2="325" y2="360" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="195" y1="380" x2="325" y2="380" stroke="#94a3b8" stroke-width="1.5"/>
-                            <line x1="195" y1="400" x2="325" y2="400" stroke="#94a3b8" stroke-width="1.5"/>
-                            <text x="260" y="302" class="svg-label" style="fill: #1e3a8a; font-weight: 800;">Staircase Arrival</text>
-                            <text x="260" y="365" class="svg-label-sub" style="fill: #2563eb; font-weight: 700;">(From Ground Floor)</text>
-                            <text x="260" y="440" class="svg-label-sub" style="fill: #64748b; font-size: 10px;">Click to return</text>
+                            <rect x="250" y="150" width="80" height="80" fill="#f1f5f9" stroke="var(--wall-color)" stroke-width="3" rx="4" />
+                            <line x1="250" y1="166" x2="330" y2="166" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="250" y1="182" x2="330" y2="182" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="250" y1="198" x2="330" y2="198" stroke="#94a3b8" stroke-width="1.5"/>
+                            <line x1="250" y1="214" x2="330" y2="214" stroke="#94a3b8" stroke-width="1.5"/>
+                            <text x="210" y="190" class="svg-label" style="fill: #1e3a8a; font-weight: 800;">Stairs</text>
+                            <text x="210" y="205" class="svg-label-sub" style="fill: #2563eb; font-weight: 700;">(Down)</text>
                         </g>
 
-                        <!-- Seminar Hall & Faculty Rooms (Upper corridor rooms) -->
-                        <rect x="360" y="55" width="160" height="85" class="room-bg" rx="6"/>
-                        <text x="440" y="98" class="svg-label">Seminar Hall</text>
-
-                        <rect x="540" y="55" width="160" height="85" class="room-bg" rx="6"/>
-                        <text x="620" y="98" class="svg-label">Faculty Rooms</text>
-
-                        <rect x="720" y="55" width="160" height="85" class="room-bg" rx="6"/>
-                        <text x="800" y="98" class="svg-label">Server Room</text>
-
-                        <!-- CET LAB Room (At lower-left area - HIGHLIGHTED BOX) -->
-                        <g class="hotspot-interactive" onclick="showRoomDetails('CET LAB', 'Second Floor - Room 204', 'Centre for Excellence in Technology (CET Lab). Equipped with 60 High-Performance Workstations, High-Speed Fiber Internet, AI Hardware Accelerators, and Projectors.')">
-                            <rect x="195" y="470" width="220" height="120" class="cet-lab-box" rx="10" />
+                        <!-- CET LAB Room -->
+                        <g class="hotspot-interactive" onclick="showRoomDetails('CET LAB', 'Second Floor', 'Centre for Excellence in Technology (CET Lab). Equipped with 60 High-Performance Workstations, High-Speed Fiber Internet, AI Hardware Accelerators, and Projectors.')">
+                            <rect x="250" y="530" width="200" height="100" class="cet-lab-box" rx="6" />
                             <!-- Computer Icon SVG -->
-                            <g transform="translate(220, 500)">
-                                <rect x="0" y="0" width="28" height="20" rx="3" fill="none" stroke="#2563eb" stroke-width="2.5"/>
-                                <path d="M 8 20 L 4 26 H 24 L 20 20" stroke="#2563eb" stroke-width="2.5" fill="none"/>
+                            <g transform="translate(340, 570)">
+                                <rect x="-14" y="-10" width="28" height="20" rx="3" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+                                <path d="M -6 10 L -10 16 H 10 L 6 10" stroke="#2563eb" stroke-width="2.5" fill="none"/>
                             </g>
-                            <text x="320" y="515" class="svg-label-cet">CET LAB</text>
-                            <text x="320" y="538" class="svg-label-sub" style="fill: #2563eb; font-weight: 700;">Computer Center</text>
-                            <text x="320" y="560" class="svg-label-sub" style="fill: #059669; font-weight: 800;">★ TARGET DESTINATION ★</text>
+                            <text x="350" y="560" class="svg-label-cet">CET LAB</text>
+                            <text x="350" y="605" class="svg-label-sub" style="fill: #059669; font-weight: 800;">★ TARGET DESTINATION ★</text>
                         </g>
 
-                        <!-- SECOND FLOOR WALKING ROUTE (Dotted directional arrows) -->
-                        <!-- Route after coming upstairs: Move Right -> Turn Down -> Continue down corridor -> Turn Left -> Walk straight into CET Lab -->
+                        <!-- SECOND FLOOR WALKING ROUTE -->
                         <path class="route-path" marker-end="url(#arrow-red)" d="
-                            M 325 370 
-                            L 500 370 
-                            L 500 460 
-                            L 500 530 
-                            L 430 530
+                            M 290 190 
+                            L 710 190 
+                            L 710 490 
+                            L 350 490 
+                            L 350 530
                         " />
 
-                        <!-- Directional Arrowhead Markers along 2nd floor path -->
-                        <path d="M 400 370 L 415 370" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 500 410 L 500 425" stroke="none" marker-end="url(#arrow-red)"/>
-                        <path d="M 480 530 L 465 530" stroke="none" marker-end="url(#arrow-red)"/>
-
+                        <!-- Directional Arrowhead Markers -->
+                        <path d="M 500 190 L 515 190" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 710 340 L 710 355" stroke="none" marker-end="url(#arrow-red)"/>
+                        <path d="M 530 490 L 515 490" stroke="none" marker-end="url(#arrow-red)"/>
+                        
                         <!-- Destination Pin Marker -->
-                        <g transform="translate(425, 530)" class="pulse-badge">
-                            <circle r="14" fill="#2563eb" opacity="0.3"/>
-                            <circle r="7" fill="#2563eb"/>
+                        <g transform="translate(350, 530)" class="pulse-badge">
+                            <circle r="16" fill="#10b981" opacity="0.3"/>
+                            <circle r="8" fill="#10b981"/>
+                            <path d="M -4 -2 L -1 2 L 5 -4" fill="none" stroke="#ffffff" stroke-width="2"/>
                         </g>
                     </svg>
                 </div>
@@ -824,35 +783,35 @@
                 <ul class="step-list" id="step-list">
                     <li class="step-item active" onclick="highlightStep(1, 'ground')">
                         <span class="step-num">1</span>
-                        <span>Enter through <strong>Main Gate</strong> from the road.</span>
+                        <span>Enter through <strong>Main Gate</strong> and walk straight past the Canteen.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(2, 'ground')">
                         <span class="step-num">2</span>
-                        <span>Move across courtyard toward <strong>Main Entry</strong>.</span>
+                        <span>Reach the end of the horizontal corridor and turn <strong>right</strong> into the long vertical corridor.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(3, 'ground')">
                         <span class="step-num">3</span>
-                        <span>Reach corridor, turn <strong>right</strong> into upper corridor.</span>
+                        <span>Walk all the way down the vertical corridor.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(4, 'ground')">
                         <span class="step-num">4</span>
-                        <span>Walk down the long <strong>right-side corridor</strong>.</span>
+                        <span>Turn <strong>left</strong>, then <strong>down</strong>, then <strong>left</strong> again to reach the stairs.</span>
                     </li>
-                    <li class="step-item" onclick="highlightStep(5, 'ground')">
+                    <li class="step-item" onclick="highlightStep(5, 'second')">
                         <span class="step-num">5</span>
-                        <span>Turn <strong>left</strong> at lower corner to reach staircase.</span>
+                        <span>Click <strong>"Press here"</strong> to ascend the stairs to the 2nd Floor.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(6, 'second')">
                         <span class="step-num">6</span>
-                        <span>Click <strong>"Go to 2nd Floor"</strong> to ascend stairs.</span>
+                        <span>Arrive upstairs, and follow the corridor to the <strong>right</strong>.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(7, 'second')">
                         <span class="step-num">7</span>
-                        <span>Arrive upstairs, move <strong>right</strong> along corridor.</span>
+                        <span>Turn <strong>down</strong> and then <strong>left</strong> following the U-shaped path.</span>
                     </li>
                     <li class="step-item" onclick="highlightStep(8, 'second')">
                         <span class="step-num">8</span>
-                        <span>Turn <strong>down</strong> & left into <strong>CET LAB</strong>.</span>
+                        <span>Arrive at the <strong>CET LAB</strong> directly ahead!</span>
                     </li>
                 </ul>
             </div>
