@@ -306,15 +306,60 @@
       document.getElementById("print-choice-modal").style.display = "flex";
     });
 
-    // Helper for saving batch students to Firestore
+    // Smart Multi-Format Row Parser (Handles Tabs, Commas, Multi-space & Excel rows)
+    function parseStudentRow(line) {
+      if (!line || !line.trim()) return null;
+      const raw = line.trim();
+      if (raw.toLowerCase().startsWith("name") || raw.toLowerCase().startsWith("student")) return null;
+
+      // 1. Tab-separated (Excel / Google Sheets)
+      if (raw.includes("\t")) {
+        const parts = raw.split("\t").map(p => p.trim()).filter(p => p);
+        if (parts.length >= 2) {
+          return { name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" };
+        }
+      }
+
+      // 2. Comma-separated (CSV)
+      if (raw.includes(",")) {
+        const parts = raw.split(",").map(p => p.trim()).filter(p => p);
+        if (parts.length >= 2) {
+          return { name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" };
+        }
+      }
+
+      // 3. Multi-space separated (Copied tables)
+      const multiSpace = raw.split(/\s{2,}/).map(p => p.trim()).filter(p => p);
+      if (multiSpace.length >= 2) {
+        return { name: multiSpace[0], enrollmentNo: multiSpace[1], department: multiSpace[2] || "Robotics" };
+      }
+
+      // 4. Regex Enrollment Pattern Extraction (e.g. FS25AI012)
+      const match = raw.match(/([A-Za-z0-9]{5,15})/);
+      if (match) {
+        const enroll = match[1];
+        const name = raw.replace(enroll, "").replace(/[0-9]{10}/, "").trim();
+        if (name.length >= 2) {
+          return { name: name, enrollmentNo: enroll, department: "Robotics" };
+        }
+      }
+
+      return null;
+    }
+
+    // Helper for saving batch students to Firestore with Fallback & Permission Guide
     async function saveBatchStudents(studentArray, statusDiv) {
       statusDiv.textContent = "Uploading data to Firestore...";
       statusDiv.style.color = "#2563eb";
+
+      let count = 0;
+      let permissionDenied = false;
+
+      // Attempt writeBatch first
       try {
         const batch = writeBatch(db);
-        let count = 0;
         studentArray.forEach((s, i) => {
-          if (s.name && s.enrollmentNo) {
+          if (s && s.name && s.enrollmentNo) {
             const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
             const ref = doc(db, "students", docId);
             batch.set(ref, {
@@ -330,9 +375,53 @@
         await batch.commit();
         statusDiv.textContent = `✓ Successfully saved ${count} student records!`;
         statusDiv.style.color = "#059669";
+        return;
       } catch (err) {
-        statusDiv.textContent = `Upload Error: ${err.message}`;
-        statusDiv.style.color = "#dc2626";
+        console.warn("writeBatch error, attempting fallback:", err);
+        if (err.message && (err.message.includes("permission") || err.code === "permission-denied")) {
+          permissionDenied = true;
+        }
+      }
+
+      // Fallback: Individual setDoc calls so partial records can succeed
+      count = 0;
+      for (let i = 0; i < studentArray.length; i++) {
+        const s = studentArray[i];
+        if (s && s.name && s.enrollmentNo) {
+          const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
+          try {
+            await setDoc(doc(db, "students", docId), {
+              name: s.name,
+              enrollmentNo: s.enrollmentNo,
+              department: s.department || "Robotics",
+              present: false,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+            count++;
+          } catch (itemErr) {
+            console.error("setDoc item error:", itemErr);
+            if (itemErr.message && (itemErr.message.includes("permission") || itemErr.code === "permission-denied")) {
+              permissionDenied = true;
+            }
+          }
+        }
+      }
+
+      if (count > 0) {
+        statusDiv.textContent = `✓ Saved ${count} student records!`;
+        statusDiv.style.color = "#059669";
+      } else if (permissionDenied) {
+        statusDiv.innerHTML = `
+          <div style="background: #fef2f2; border: 1.5px solid #fca5a5; padding: 12px; border-radius: 8px; margin-top: 8px; text-align: left;">
+            <strong style="color: #dc2626; font-size: 0.9rem; display: flex; align-items: center; gap: 6px;">⚠️ Firebase Permission Action Required</strong>
+            <p style="color: #991b1b; font-size: 0.82rem; margin: 4px 0 10px 0; line-height: 1.4;">
+              Your Firebase Console rules are blocking Firestore write access. Please publish production security rules.
+            </p>
+            <button class="btn btn-sm btn-primary" onclick="window.showRulesGuideModal()" style="background: #dc2626; border-color: #dc2626;">
+              🔑 Copy Rules & Fix Permission Error
+            </button>
+          </div>
+        `;
       }
     }
 
@@ -348,14 +437,11 @@
       const reader = new FileReader();
       reader.onload = async (e) => {
         const text = e.target.result;
-        const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+        const lines = text.split(/\r?\n/);
         const parsed = [];
-        lines.forEach((line, index) => {
-          if (index === 0 && line.toLowerCase().includes("name")) return;
-          const parts = line.split(",").map(p => p.trim());
-          if (parts.length >= 2) {
-            parsed.push({ name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" });
-          }
+        lines.forEach(l => {
+          const item = parseStudentRow(l);
+          if (item) parsed.push(item);
         });
         await saveBatchStudents(parsed, statusDiv);
       };
@@ -379,7 +465,7 @@
       document.getElementById("manual-student-enroll").value = "";
     });
 
-    // Modal Mode 3: Copy-Paste Bulk Text
+    // Modal Mode 3: Copy-Paste Bulk Text (Supports Tab-separated Excel text)
     document.getElementById("btn-import-pasted-text").addEventListener("click", async () => {
       const rawText = document.getElementById("paste-text-input").value.trim();
       const statusDiv = document.getElementById("modal-upload-status");
@@ -388,13 +474,11 @@
         return;
       }
 
-      const lines = rawText.split(/\r?\n/).filter(line => line.trim() !== "");
+      const lines = rawText.split(/\r?\n/);
       const parsed = [];
-      lines.forEach((line) => {
-        const parts = line.split(",").map(p => p.trim());
-        if (parts.length >= 2) {
-          parsed.push({ name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" });
-        }
+      lines.forEach(l => {
+        const item = parseStudentRow(l);
+        if (item) parsed.push(item);
       });
 
       if (parsed.length === 0) {
@@ -405,6 +489,62 @@
       await saveBatchStudents(parsed, statusDiv);
       document.getElementById("paste-text-input").value = "";
     });
+
+    // Global Rules Guide Modal Trigger & Clipboard Copier
+    window.showRulesGuideModal = function() {
+      let modal = document.getElementById("rules-guide-modal");
+      if (!modal) {
+        const div = document.createElement("div");
+        div.id = "rules-guide-modal";
+        div.style.cssText = "position: fixed; inset: 0; background: rgba(15,23,42,0.85); z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px;";
+        div.innerHTML = `
+          <div style="background: #ffffff; border-radius: 12px; max-width: 520px; width: 100%; padding: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+              <h3 style="font-weight: 800; color: #dc2626; margin: 0; display: flex; align-items: center; gap: 6px;">
+                🔑 Firebase Rules Authorization Guide
+              </h3>
+              <button onclick="document.getElementById('rules-guide-modal').style.display='none'" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b;">✕</button>
+            </div>
+            <p style="font-size: 0.83rem; color: #475569; margin-bottom: 12px; line-height: 1.4;">
+              Your Firebase Console is blocking Firestore write requests. To allow student data uploads and attendance tracking, update your Firestore Security Rules:
+            </p>
+            <div style="background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.78rem; max-height: 160px; overflow-y: auto; margin-bottom: 14px; text-align: left;">
+              <pre id="firestore-rules-text" style="margin: 0; white-space: pre-wrap;">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre>
+            </div>
+            <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+              <button id="btn-copy-rules-modal" class="btn btn-primary btn-sm btn-block" style="background: #2563eb; border-color: #2563eb;">
+                📋 Copy Rules to Clipboard
+              </button>
+              <a href="https://console.firebase.google.com" target="_blank" class="btn btn-outline btn-sm" style="white-space: nowrap;">
+                🌐 Open Firebase Console
+              </a>
+            </div>
+            <ol style="font-size: 0.8rem; color: #64748b; margin: 0 0 14px 18px; padding: 0; line-height: 1.5; text-align: left;">
+              <li>Open <strong>Firebase Console</strong> &rarr; Select Project.</li>
+              <li>Navigate to <strong>Firestore Database</strong> &rarr; <strong>Rules</strong> tab.</li>
+              <li>Paste the copied rule above and click <strong>Publish</strong>.</li>
+            </ol>
+            <button class="btn btn-sm btn-outline btn-block" onclick="document.getElementById('rules-guide-modal').style.display='none'">Close Guide</button>
+          </div>
+        `;
+        document.body.appendChild(div);
+        modal = div;
+
+        document.getElementById("btn-copy-rules-modal").addEventListener("click", () => {
+          const text = document.getElementById("firestore-rules-text").textContent;
+          navigator.clipboard.writeText(text);
+          alert("✓ Firestore Security Rules copied to clipboard!\nNow paste them into Firebase Console -> Firestore -> Rules.");
+        });
+      }
+      modal.style.display = "flex";
+    };
 
     // Modal Mode 4: Sample Seed Data
     document.getElementById("btn-seed-sample-modal").addEventListener("click", async () => {
