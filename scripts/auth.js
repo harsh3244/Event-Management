@@ -1,6 +1,14 @@
 import { auth, googleProvider, db } from "./firebase-config.js";
-import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
+import {
+  doc,
+  getDoc,
+  setDoc,
+} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
 // Default Authorized Team Email-to-Role dictionary (Fallback)
 export const DEFAULT_ROLES = {
@@ -16,7 +24,7 @@ export const DEFAULT_ROLES = {
   "drishadhangale8183@gmail.com": "Grievance",
   "omsaibhalekar2808@gmail.com": "Grievance/Media",
   "mariamtoofani8109@gmail.com": "Grievance",
-  "imaalek007@gmail.com": "Grievance"
+  "imaalek007@gmail.com": "Grievance",
 };
 
 /**
@@ -49,13 +57,17 @@ export async function loginWithGoogle() {
   const role = await getUserRole(email);
 
   // Background non-blocking user profile sync
-  setDoc(doc(db, "users", email), {
-    name: user.displayName || email,
-    email: email,
-    photoURL: user.photoURL || "",
-    role: role,
-    lastLogin: new Date().toISOString()
-  }, { merge: true }).catch(fsErr => console.warn("Background user sync note:", fsErr));
+  setDoc(
+    doc(db, "users", email),
+    {
+      name: user.displayName || email,
+      email: email,
+      photoURL: user.photoURL || "",
+      role: role,
+      lastLogin: new Date().toISOString(),
+    },
+    { merge: true },
+  ).catch((fsErr) => console.warn("Background user sync note:", fsErr));
 
   return { user, role };
 }
@@ -65,7 +77,7 @@ export async function loginWithGoogle() {
  */
 export async function logoutUser() {
   await signOut(auth);
-  window.location.href = "login.html";
+  window.location.href = "../pages/login.html";
 }
 
 /**
@@ -75,7 +87,8 @@ export function guardPageAccess(allowedRoles = []) {
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
       if (allowedRoles.length > 0 && !allowedRoles.includes("Public")) {
-        window.location.href = "login.html?redirect=" + encodeURIComponent(window.location.pathname);
+        window.location.href =
+          "login.html?redirect=" + encodeURIComponent(window.location.pathname);
       }
       return;
     }
@@ -85,13 +98,18 @@ export function guardPageAccess(allowedRoles = []) {
 
     // Check permission
     if (allowedRoles.length > 0 && !allowedRoles.includes("Public")) {
-      const isMainAdmin = (role === "Main Admin");
-      const isSemiAdmin = (role === "Semi-Admin");
-      const hasPermission = isMainAdmin || allowedRoles.includes(role) || (isSemiAdmin && allowedRoles.includes("Semi-Admin"));
+      const isMainAdmin = role === "Main Admin";
+      const isSemiAdmin = role === "Semi-Admin";
+      const hasPermission =
+        isMainAdmin ||
+        allowedRoles.includes(role) ||
+        (isSemiAdmin && allowedRoles.includes("Semi-Admin"));
 
       if (!hasPermission) {
-        alert(`Access Denied: Your role (${role}) is not authorized for this portal page.`);
-        window.location.href = "index.html";
+        alert(
+          `Access Denied: Your role (${role}) is not authorized for this portal page.`,
+        );
+        window.location.href = "../pages/index.html";
         return;
       }
     }
@@ -111,9 +129,9 @@ export function updateUserNavUI(user, role) {
   if (user) {
     userContainer.innerHTML = `
       <div class="user-badge-chip">
-        <img src="${user.photoURL || 'https://via.placeholder.com/32'}" class="user-avatar" alt="Avatar" />
+        <img src="${user.photoURL || "https://via.placeholder.com/32"}" class="user-avatar" alt="Avatar" />
         <div class="user-info">
-          <span class="user-name">${user.displayName || user.email.split('@')[0]}</span>
+          <span class="user-name">${user.displayName || user.email.split("@")[0]}</span>
           <span class="user-role-tag">${role}</span>
         </div>
         <button class="btn-logout" onclick="window.handleLogout()" title="Logout">
@@ -123,7 +141,7 @@ export function updateUserNavUI(user, role) {
     `;
   } else {
     userContainer.innerHTML = `
-      <a href="login.html" class="btn-login-header">
+      <a href="../pages/login.html" class="btn-login-header">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
         Portal Login
       </a>

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live Event Monitor | Techfest Robotics</title>
+    <meta
+      name="description"
+      content="Real-time live monitoring dashboard for Techfest Robotics Workshop at Government Polytechnic Mumbai."
+    />
+    <link rel="stylesheet" href="../assets/styles.css" />
+  </head>
+
+  <body>
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-container">
+        <a href="../pages/index.html" class="brand-logo">
+          <div class="brand-icon">📊</div>
+          <div class="brand-text">
+            <h1>Live Event Monitor</h1>
+            <span>Real-time Analytics Dashboard</span>
+          </div>
+        </a>
+
+        <nav class="nav-menu">
+          <a href="../pages/index.html" class="nav-link">Home</a>
+          <a href="../pages/monitor.html" class="nav-link active">Monitor</a>
+          <a href="../pages/checklist.html" class="nav-link">Attendance</a>
+          <a href="../pages/management.html" class="nav-link">Checklists</a>
+          <a href="../pages/grievances.html" class="nav-link">Grievances</a>
+          <a href="../pages/admin-dash.html" class="nav-link">Admin</a>
+        </nav>
+
+        <div id="nav-user-badge"></div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div style="margin-bottom: 20px">
+        <h2 style="font-size: 1.6rem; font-weight: 800">
+          Real-Time Operations Analytics
+        </h2>
+        <p style="color: #94a3b8; font-size: 0.9rem">
+          Live tracking of student attendance rates, grievance resolutions, and
+          operational checklist progress.
+        </p>
+      </div>
+
+      <!-- Live Counters Grid -->
+      <div class="metrics-grid">
+        <div class="metric-card" style="border-left-color: #2563eb">
+          <div class="metric-val" id="mon-registered">0</div>
+          <div class="metric-lbl">Total Registered</div>
+        </div>
+        <div class="metric-card" style="border-left-color: #059669">
+          <div class="metric-val" id="mon-present">0</div>
+          <div class="metric-lbl">Students Present</div>
+        </div>
+        <div class="metric-card" style="border-left-color: #3b82f6">
+          <div class="metric-val" id="mon-rate">0%</div>
+          <div class="metric-lbl">Attendance Rate</div>
+        </div>
+        <div class="metric-card" style="border-left-color: #d97706">
+          <div class="metric-val" id="mon-grievances">0</div>
+          <div class="metric-lbl">Pending Grievances</div>
+        </div>
+        <div class="metric-card" style="border-left-color: #8b5cf6">
+          <div class="metric-val" id="mon-tasks">0 / 8</div>
+          <div class="metric-lbl">Timeline Milestones</div>
+        </div>
+      </div>
+
+      <!-- Progress Bars Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>📈 Attendance & Operational Progress</span>
+          <span class="badge badge-info">Live Tracker</span>
+        </div>
+
+        <div style="margin-bottom: 20px">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 0.88rem;
+              font-weight: 700;
+              margin-bottom: 6px;
+            "
+          >
+            <span>Student Check-in Progress</span>
+            <span id="rate-bar-label">0%</span>
+          </div>
+          <div
+            style="
+              width: 100%;
+              height: 14px;
+              background: #e2e8f0;
+              border-radius: 10px;
+              overflow: hidden;
+            "
+          >
+            <div
+              id="rate-bar-fill"
+              style="
+                width: 0%;
+                height: 100%;
+                background: linear-gradient(90deg, #2563eb, #059669);
+                transition: width 0.5s ease;
+              "
+            ></div>
+          </div>
+        </div>
+
+        <div>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 0.88rem;
+              font-weight: 700;
+              margin-bottom: 6px;
+            "
+          >
+            <span>Event Timeline Milestones Completion</span>
+            <span id="task-bar-label">0%</span>
+          </div>
+          <div
+            style="
+              width: 100%;
+              height: 14px;
+              background: #e2e8f0;
+              border-radius: 10px;
+              overflow: hidden;
+            "
+          >
+            <div
+              id="task-bar-fill"
+              style="
+                width: 0%;
+                height: 100%;
+                background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+                transition: width 0.5s ease;
+              "
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Activity Log Grid -->
+      <div
+        style="
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          gap: 16px;
+        "
+      >
+        <!-- Live Check-in Log -->
+        <div class="card">
+          <div class="card-title">
+            <span>👥 Live Student Check-in Feed</span>
+            <span class="badge badge-success">Real-time</span>
+          </div>
+          <ul
+            id="feed-checkins"
+            style="
+              list-style: none;
+              display: flex;
+              flex-direction: column;
+              gap: 8px;
+              font-size: 0.85rem;
+              max-height: 280px;
+              overflow-y: auto;
+            "
+          >
+            <li style="color: #64748b; font-style: italic">
+              Listening for student check-ins...
+            </li>
+          </ul>
+        </div>
+
+        <!-- Live Grievance Status Updates -->
+        <div class="card">
+          <div class="card-title">
+            <span>⚠️ Grievances Status Feed</span>
+            <span class="badge badge-warning">Live Desk</span>
+          </div>
+          <ul
+            id="feed-grievances"
+            style="
+              list-style: none;
+              display: flex;
+              flex-direction: column;
+              gap: 8px;
+              font-size: 0.85rem;
+              max-height: 280px;
+              overflow-y: auto;
+            "
+          >
+            <li style="color: #64748b; font-style: italic">
+              Listening for grievance reports...
+            </li>
+          </ul>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mandatory Footer -->
+    <footer class="app-footer">
+      <div class="footer-text">
+        Designed By Harshvardhan Hajgude | presented by Quantum Coders
+      </div>
+    </footer>
+
+    <!-- Firebase Integration Script -->
+    <script type="module">
+      import { guardPageAccess } from "./scripts/auth.js";
+      import { db } from "./scripts/firebase-config.js";
+      import {
+        collection,
+        onSnapshot,
+      } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+      // Guard Page Access
+      guardPageAccess(["Monitor", "Semi-Admin", "Main Admin", "Manager"]);
+
+      // Students Attendance Snapshot
+      onSnapshot(collection(db, "students"), (snapshot) => {
+        let total = snapshot.size;
+        let present = 0;
+        const checkinFeed = document.getElementById("feed-checkins");
+        checkinFeed.innerHTML = "";
+
+        snapshot.forEach((docSnap) => {
+          const s = docSnap.data();
+          if (s.present) {
+            present++;
+            const li = document.createElement("li");
+            li.style.background = "#f0fdf4";
+            li.style.borderLeft = "3px solid #059669";
+            li.style.padding = "6px 10px";
+            li.style.borderRadius = "6px";
+            li.innerHTML = `<strong>${s.name}</strong> (${s.enrollmentNo || "N/A"}) - <span style="color:#059669; font-weight:700;">CHECKED IN</span>`;
+            checkinFeed.appendChild(li);
+          }
+        });
+
+        if (checkinFeed.children.length === 0) {
+          checkinFeed.innerHTML =
+            "<li style='color:#64748b; font-style:italic;'>No students checked in yet.</li>";
+        }
+
+        document.getElementById("mon-registered").textContent = total;
+        document.getElementById("mon-present").textContent = present;
+        const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+        document.getElementById("mon-rate").textContent = `${rate}%`;
+        document.getElementById("rate-bar-label").textContent = `${rate}%`;
+        document.getElementById("rate-bar-fill").style.width = `${rate}%`;
+      });
+
+      // Grievances Snapshot
+      onSnapshot(collection(db, "grievances"), (snapshot) => {
+        let pending = 0;
+        const gFeed = document.getElementById("feed-grievances");
+        gFeed.innerHTML = "";
+
+        snapshot.forEach((docSnap) => {
+          const g = docSnap.data();
+          if (g.status !== "Resolved") pending++;
+
+          const li = document.createElement("li");
+          li.style.background = g.status === "Resolved" ? "#f0fdf4" : "#fffbeb";
+          li.style.borderLeft =
+            g.status === "Resolved" ? "3px solid #059669" : "3px solid #d97706";
+          li.style.padding = "6px 10px";
+          li.style.borderRadius = "6px";
+          li.innerHTML = `<strong>[${g.category || "General"}]</strong> ${g.description || "Issue"} - <span class="badge ${g.status === "Resolved" ? "badge-success" : "badge-warning"}">${g.status || "Reported"}</span>`;
+          gFeed.appendChild(li);
+        });
+
+        if (gFeed.children.length === 0) {
+          gFeed.innerHTML =
+            "<li style='color:#64748b; font-style:italic;'>No grievances reported.</li>";
+        }
+
+        document.getElementById("mon-grievances").textContent = pending;
+      });
+
+      // Checklist Timeline Tasks Snapshot
+      onSnapshot(collection(db, "checklists"), (snapshot) => {
+        let totalTasks = 8;
+        let completed = 0;
+
+        snapshot.forEach((docSnap) => {
+          if (docSnap.data().completed) completed++;
+        });
+
+        document.getElementById("mon-tasks").textContent =
+          `${completed} / ${totalTasks}`;
+        const taskRate = Math.round((completed / totalTasks) * 100);
+        document.getElementById("task-bar-label").textContent = `${taskRate}%`;
+        document.getElementById("task-bar-fill").style.width = `${taskRate}%`;
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Venue Map | CET Lab Direction Map</title>
+    <meta
+      name="description"
+      content="Venue direction map for Techfest Robotics Workshop at Government Polytechnic Mumbai."
+    />
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <style>
+      /* Specific Clean White Background Map Container */
+      .map-clean-wrapper {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: var(--radius-lg);
+        padding: 16px;
+        box-shadow: var(--shadow-lg);
+      }
+
+      .pulse-target {
+        animation: pulse-border 2s infinite;
+      }
+
+      @keyframes pulse-border {
+        0% {
+          stroke: #2563eb;
+          filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
+        }
+        50% {
+          stroke: #3b82f6;
+          filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.7));
+        }
+        100% {
+          stroke: #2563eb;
+          filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-container">
+        <a href="../pages/index.html" class="brand-logo">
+          <div class="brand-icon">🗺️</div>
+          <div class="brand-text">
+            <h1>Venue Direction Map</h1>
+            <span>Techfest Robotics Workshop</span>
+          </div>
+        </a>
+
+        <nav class="nav-menu">
+          <a href="../pages/index.html" class="nav-link">Home</a>
+          <a href="../pages/venuemap.html" class="nav-link active">Venue Map</a>
+          <a href="../pages/grievances.html" class="nav-link">Report Issue</a>
+          <a href="../pages/checklist.html" class="nav-link">Attendance</a>
+          <a href="../pages/monitor.html" class="nav-link">Monitor</a>
+          <a href="../pages/admin-dash.html" class="nav-link">Admin</a>
+        </nav>
+
+        <div id="nav-user-badge"></div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div class="map-clean-wrapper">
+        <!-- Top Switcher & Controls -->
+        <div
+          style="
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+          "
+        >
+          <div
+            style="
+              display: flex;
+              gap: 8px;
+              background: #f1f5f9;
+              padding: 4px;
+              border-radius: 10px;
+            "
+          >
+            <button
+              class="btn btn-sm btn-primary"
+              id="btn-ground"
+              onclick="switchFloor('ground')"
+            >
+              Ground Floor
+            </button>
+            <button
+              class="btn btn-sm btn-outline"
+              id="btn-second"
+              onclick="switchFloor('second')"
+            >
+              Second Floor
+            </button>
+          </div>
+
+          <div style="flex: 1; max-width: 400px; display: flex; gap: 8px">
+            <select
+              id="start-location"
+              class="form-input"
+              style="flex: 1; min-width: 130px"
+              onchange="calculateRoute()"
+            >
+              <option value="" disabled selected>Start Point...</option>
+              <option value="maingate">Main Gate</option>
+              <option value="canteen">Canteen</option>
+              <option value="ground">Ground Yard</option>
+            </select>
+            <button class="btn btn-sm btn-primary" onclick="calculateRoute()">
+              Get Route
+            </button>
+            <button
+              class="btn btn-sm btn-outline"
+              id="btn-share"
+              onclick="shareDirections()"
+              style="display: none"
+              title="Copy directions to share with friends"
+            >
+              Share 📤
+            </button>
+          </div>
+        </div>
+
+        <!-- Directions Info Box -->
+        <div
+          id="directions-box"
+          style="
+            display: none;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 14px;
+          "
+        >
+          <h4
+            style="
+              margin: 0 0 8px 0;
+              color: #1e3a8a;
+              display: flex;
+              justify-content: space-between;
+              flex-wrap: wrap;
+              gap: 8px;
+            "
+          >
+            <span>Navigation to CET Lab (Venue)</span>
+            <span
+              id="est-time"
+              style="color: #2563eb; font-weight: bold"
+            ></span>
+          </h4>
+          <ol
+            id="directions-list"
+            style="margin: 0; padding-left: 20px; color: #334155"
+          ></ol>
+        </div>
+
+        <!-- Info Popup Box -->
+        <div
+          id="info-box"
+          style="
+            display: none;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            position: relative;
+          "
+        >
+          <button
+            onclick="closeInfo()"
+            style="
+              position: absolute;
+              right: 10px;
+              top: 10px;
+              background: transparent;
+              border: none;
+              font-size: 18px;
+              cursor: pointer;
+              color: #b45309;
+              padding: 0;
+            "
+          >
+            &times;
+          </button>
+          <h4 id="info-title" style="margin: 0 0 4px 0; color: #b45309"></h4>
+          <p id="info-desc" style="margin: 0; color: #78350f"></p>
+        </div>
+
+        <!-- SVG Map Canvas Viewport -->
+        <div
+          style="
+            width: 100%;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #ffffff;
+          "
+        >
+          <!-- Ground Floor SVG -->
+          <div id="layer-ground" style="display: block">
+            <svg
+              viewBox="0 0 800 1150"
+              style="width: 100%; height: auto; display: block"
+            >
+              <defs>
+                <marker
+                  id="arrow-red"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+                </marker>
+                <marker
+                  id="arrow-blue"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+                <marker
+                  id="arrow-green"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+              </defs>
+
+              <!-- Road -->
+              <rect
+                x="20"
+                y="30"
+                width="100"
+                height="1090"
+                fill="#334155"
+                rx="4"
+              />
+              <line
+                x1="70"
+                y1="30"
+                x2="70"
+                y2="1120"
+                stroke="#fbbf24"
+                stroke-width="2.5"
+                stroke-dasharray="12 10"
+              />
+              <text
+                x="70"
+                y="550"
+                font-weight="800"
+                fill="#94a3b8"
+                font-size="14"
+                letter-spacing="4"
+                text-anchor="middle"
+                transform="rotate(-90, 70, 550)"
+              >
+                ROAD
+              </text>
+
+              <!-- Main Gate / Entry Path -->
+              <g
+                id="poi-maingate"
+                style="cursor: pointer"
+                onclick="
+                  showInfo(
+                    'Main Gate',
+                    'Entry and exit point for all visitors. Registration and security check area.',
+                    'poi-maingate',
+                  )
+                "
+              >
+                <!-- Walls forming the gate -->
+                <line
+                  x1="100"
+                  y1="300"
+                  x2="140"
+                  y2="300"
+                  stroke="#1e3a8a"
+                  stroke-width="4"
+                />
+                <line
+                  x1="100"
+                  y1="360"
+                  x2="140"
+                  y2="360"
+                  stroke="#1e3a8a"
+                  stroke-width="4"
+                />
+                <!-- Road-side gate boundary lines to match sketch -->
+                <line
+                  x1="100"
+                  y1="260"
+                  x2="100"
+                  y2="300"
+                  stroke="#0f172a"
+                  stroke-width="4"
+                />
+                <line
+                  x1="100"
+                  y1="360"
+                  x2="100"
+                  y2="400"
+                  stroke="#0f172a"
+                  stroke-width="4"
+                />
+                <text
+                  x="90"
+                  y="330"
+                  font-weight="800"
+                  fill="#b45309"
+                  font-size="14"
+                  transform="rotate(-90, 90, 330)"
+                  text-anchor="middle"
+                >
+                  Main gate
+                </text>
+              </g>
+
+              <!-- Building Silhouette -->
+              <path
+                d="M 140 275 H 440 V 170 H 230 V 60 H 660 V 600 H 500 V 670 H 380 V 780 H 500 V 970 H 230 V 1080 H 380 V 970 H 500 V 780 H 380 V 670 H 500 V 600 H 660 V 170 H 440 V 275 Z"
+                fill="#ffffff"
+                stroke="#1e3a8a"
+                stroke-width="6"
+                stroke-linejoin="round"
+              />
+
+              <!-- Entrance Hall -->
+              <rect
+                x="140"
+                y="275"
+                width="300"
+                height="110"
+                fill="#f8fafc"
+                stroke="#1e3a8a"
+                stroke-width="4"
+              />
+
+              <!-- Main Entry Doors (Horizontal & Vertical) -->
+              <!-- Horizontal doors -->
+              <path
+                d="M 330 275 L 350 250 L 360 275 M 390 275 L 370 250 L 360 275"
+                fill="none"
+                stroke="#1e3a8a"
+                stroke-width="2.5"
+              />
+              <line
+                x1="330"
+                y1="275"
+                x2="390"
+                y2="275"
+                stroke="#f8fafc"
+                stroke-width="6"
+              />
+              <!-- Erase wall -->
+              <text
+                x="360"
+                y="295"
+                font-weight="700"
+                fill="#1e3a8a"
+                font-size="11"
+                text-anchor="middle"
+              >
+                Main entry
+              </text>
+
+              <!-- Vertical doors -->
+              <path
+                d="M 440 300 L 465 320 L 440 330 M 440 360 L 465 340 L 440 330"
+                fill="none"
+                stroke="#1e3a8a"
+                stroke-width="2.5"
+              />
+              <line
+                x1="440"
+                y1="300"
+                x2="440"
+                y2="360"
+                stroke="#f8fafc"
+                stroke-width="6"
+              />
+              <!-- Erase wall -->
+              <text
+                x="425"
+                y="330"
+                font-weight="700"
+                fill="#1e3a8a"
+                font-size="11"
+                text-anchor="middle"
+                transform="rotate(-90, 425, 330)"
+              >
+                Main entry
+              </text>
+
+              <!-- Ground Yard -->
+              <g
+                id="poi-ground"
+                style="cursor: pointer"
+                onclick="
+                  showInfo(
+                    'Ground Yard',
+                    'Open area for outdoor activities, drone testing, and relaxing.',
+                    'poi-ground',
+                  )
+                "
+              >
+                <rect
+                  x="230"
+                  y="385"
+                  width="270"
+                  height="215"
+                  fill="#f0fdf4"
+                  stroke="#86efac"
+                  stroke-width="2.5"
+                  stroke-dasharray="6 6"
+                  rx="8"
+                />
+                <text
+                  x="365"
+                  y="495"
+                  font-weight="800"
+                  fill="#047857"
+                  font-size="16"
+                  text-anchor="middle"
+                  transform="rotate(90, 365, 495)"
+                >
+                  Ground
+                </text>
+              </g>
+
+              <!-- Canteen -->
+              <g
+                id="poi-canteen"
+                style="cursor: pointer"
+                onclick="
+                  showInfo(
+                    'Canteen',
+                    'Food and beverages available. Opens at 8:00 AM.',
+                    'poi-canteen',
+                  )
+                "
+              >
+                <rect
+                  x="230"
+                  y="60"
+                  width="80"
+                  height="110"
+                  fill="#ffffff"
+                  stroke="#1e3a8a"
+                  stroke-width="3"
+                />
+                <text
+                  x="270"
+                  y="115"
+                  font-weight="700"
+                  fill="#0f172a"
+                  font-size="14"
+                  text-anchor="middle"
+                  transform="rotate(45, 270, 115)"
+                >
+                  Canteen
+                </text>
+              </g>
+
+              <!-- Corridor Label -->
+              <text
+                x="360"
+                y="195"
+                font-weight="700"
+                fill="#64748b"
+                font-size="14"
+              >
+                corridor →
+              </text>
+
+              <!-- Top Stairs CS Dept -->
+              <rect
+                x="430"
+                y="60"
+                width="90"
+                height="110"
+                fill="#f1f5f9"
+                stroke="#1e3a8a"
+                stroke-width="3"
+              />
+              <line
+                x1="430"
+                y1="80"
+                x2="520"
+                y2="80"
+                stroke="#94a3b8"
+                stroke-width="1.5"
+              />
+              <line
+                x1="430"
+                y1="100"
+                x2="520"
+                y2="100"
+                stroke="#94a3b8"
+                stroke-width="1.5"
+              />
+              <line
+                x1="430"
+                y1="120"
+                x2="520"
+                y2="120"
+                stroke="#94a3b8"
+                stroke-width="1.5"
+              />
+              <text
+                x="475"
+                y="42"
+                font-weight="800"
+                fill="#2563eb"
+                font-size="12"
+                text-anchor="middle"
+              >
+                ↑ CS Dept
+              </text>
+
+              <!-- Bottom Left Staircase -->
+              <g
+                id="poi-stairs"
+                style="cursor: pointer"
+                onclick="switchFloor('second')"
+              >
+                <rect
+                  x="230"
+                  y="890"
+                  width="150"
+                  height="80"
+                  fill="#dbeafe"
+                  stroke="#2563eb"
+                  stroke-width="3.5"
+                  rx="6"
+                />
+                <line
+                  x1="230"
+                  y1="910"
+                  x2="380"
+                  y2="910"
+                  stroke="#2563eb"
+                  stroke-width="1.5"
+                />
+                <line
+                  x1="230"
+                  y1="930"
+                  x2="380"
+                  y2="930"
+                  stroke="#2563eb"
+                  stroke-width="1.5"
+                />
+                <circle
+                  cx="280"
+                  cy="930"
+                  r="34"
+                  fill="none"
+                  stroke="#2563eb"
+                  stroke-width="2.5"
+                />
+                <rect
+                  x="240"
+                  y="915"
+                  width="80"
+                  height="30"
+                  fill="#ffffff"
+                  rx="15"
+                  stroke="#2563eb"
+                  stroke-width="2"
+                />
+                <text
+                  x="280"
+                  y="934"
+                  font-weight="800"
+                  fill="#1d4ed8"
+                  font-size="11"
+                  text-anchor="middle"
+                >
+                  Go to 2nd Flr
+                </text>
+              </g>
+
+              <!-- Routes -->
+              <style>
+                @keyframes route-flow {
+                  to {
+                    stroke-dashoffset: -15;
+                  }
+                }
+                .flowing-path {
+                  stroke-dasharray: 10 5 !important;
+                  animation: route-flow 0.6s linear infinite;
+                }
+              </style>
+              <path
+                id="route-maingate-g"
+                class="flowing-path"
+                d="M 160 330 H 360 V 210 H 580 V 635 H 440 V 745 H 570 V 930 H 375"
+                fill="none"
+                stroke="#ef4444"
+                stroke-width="4.5"
+                marker-end="url(#arrow-red)"
+                style="display: none"
+              />
+              <path
+                id="route-canteen-g"
+                class="flowing-path"
+                d="M 285 170 H 580 V 635 H 440 V 745 H 570 V 930 H 375"
+                fill="none"
+                stroke="#2563eb"
+                stroke-width="4.5"
+                marker-end="url(#arrow-blue)"
+                style="display: none"
+              />
+              <path
+                id="route-ground-g"
+                class="flowing-path"
+                d="M 365 600 H 580 V 635 H 440 V 745 H 570 V 930 H 375"
+                fill="none"
+                stroke="#059669"
+                stroke-width="4.5"
+                marker-end="url(#arrow-green)"
+                style="display: none"
+              />
+            </svg>
+          </div>
+
+          <!-- Second Floor SVG -->
+          <div id="layer-second" style="display: none">
+            <svg
+              viewBox="0 0 800 950"
+              style="width: 100%; height: auto; display: block"
+            >
+              <!-- Outer Wall -->
+              <path
+                d="M 260 80 H 500 V 230 H 660 V 570 H 300 V 750 H 140 V 570 H 100 V 230 H 260 Z"
+                fill="#ffffff"
+                stroke="#1e3a8a"
+                stroke-width="6"
+                stroke-linejoin="round"
+              />
+
+              <!-- Stair Arrival -->
+              <rect
+                x="200"
+                y="130"
+                width="60"
+                height="90"
+                fill="#f1f5f9"
+                stroke="#1e3a8a"
+                stroke-width="3"
+                rx="4"
+              />
+              <text
+                x="230"
+                y="110"
+                font-weight="800"
+                fill="#1e3a8a"
+                font-size="11"
+                text-anchor="middle"
+              >
+                Stair Arrival
+              </text>
+
+              <!-- CET LAB -->
+              <g
+                id="poi-cetlab"
+                style="cursor: pointer"
+                onclick="
+                  showInfo(
+                    'CET LAB (Venue)',
+                    'Main event space for the Techfest Robotics Workshop. Registration desk inside.',
+                    'poi-cetlab',
+                  )
+                "
+              >
+                <rect
+                  x="140"
+                  y="570"
+                  width="160"
+                  height="180"
+                  fill="#eff6ff"
+                  stroke="#2563eb"
+                  stroke-width="4"
+                  rx="10"
+                />
+                <text
+                  x="220"
+                  y="660"
+                  font-weight="800"
+                  fill="#1e40af"
+                  font-size="20"
+                  text-anchor="middle"
+                >
+                  CET LAB
+                </text>
+                <text
+                  x="220"
+                  y="690"
+                  font-weight="800"
+                  fill="#059669"
+                  font-size="11"
+                  text-anchor="middle"
+                >
+                  ★ VENUE ★
+                </text>
+              </g>
+
+              <!-- Signature Tag -->
+              <text
+                x="690"
+                y="380"
+                font-weight="700"
+                fill="#64748b"
+                font-size="13"
+              >
+                Design by
+              </text>
+              <text
+                x="690"
+                y="405"
+                font-weight="800"
+                fill="#1e3a8a"
+                font-size="16"
+              >
+                Harsh
+              </text>
+
+              <!-- Routes -->
+              <path
+                id="route-common-s"
+                class="flowing-path"
+                d="M 260 175 H 410 V 430 H 220 V 640"
+                fill="none"
+                stroke="#ef4444"
+                stroke-width="4.5"
+                marker-end="url(#arrow-red)"
+                style="display: none"
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mandatory Footer -->
+    <footer class="app-footer">
+      <div class="footer-text">
+        Designed By Harshvardhan Hajgude | presented by Quantum Coders
+      </div>
+    </footer>
+
+    <script>
+      function switchFloor(floor) {
+        const g = document.getElementById("layer-ground");
+        const s = document.getElementById("layer-second");
+        const bg = document.getElementById("btn-ground");
+        const bs = document.getElementById("btn-second");
+
+        if (floor === "ground") {
+          g.style.display = "block";
+          s.style.display = "none";
+          bg.className = "btn btn-sm btn-primary";
+          bs.className = "btn btn-sm btn-outline";
+        } else {
+          g.style.display = "none";
+          s.style.display = "block";
+          bg.className = "btn btn-sm btn-outline";
+          bs.className = "btn btn-sm btn-primary";
+        }
+      }
+
+      function showInfo(title, desc, elementId) {
+        // Remove pulse from any previous target
+        document
+          .querySelectorAll(".pulse-target")
+          .forEach((el) => el.classList.remove("pulse-target"));
+
+        // Add pulse to new target
+        if (elementId) {
+          const el = document.getElementById(elementId);
+          if (el) el.classList.add("pulse-target");
+        }
+
+        document.getElementById("info-title").innerText = title;
+        document.getElementById("info-desc").innerText = desc;
+        document.getElementById("info-box").style.display = "block";
+      }
+
+      function closeInfo() {
+        document.getElementById("info-box").style.display = "none";
+        document
+          .querySelectorAll(".pulse-target")
+          .forEach((el) => el.classList.remove("pulse-target"));
+      }
+
+      function shareDirections() {
+        const dirList = document.getElementById("directions-list");
+        const estTime = document.getElementById("est-time").innerText;
+        const selectEl = document.getElementById("start-location");
+        const start = selectEl.options[selectEl.selectedIndex].text;
+
+        if (!dirList.innerHTML.trim()) return;
+
+        let text = `🗺️ *Techfest Route: ${start} to CET Lab*\n`;
+        text += `Time: ${estTime}\n\nDirections:\n`;
+
+        const items = dirList.getElementsByTagName("li");
+        for (let i = 0; i < items.length; i++) {
+          text += `${i + 1}. ${items[i].innerText}\n`;
+        }
+        text += `\nSee map at: ${window.location.href}`;
+
+        const btn = document.getElementById("btn-share");
+        const originalText = btn.innerHTML;
+
+        // Robust clipboard fallback for local file:// usage
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard
+            .writeText(text)
+            .then(showSuccess)
+            .catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+
+        function fallbackCopy() {
+          try {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            // Avoid scrolling to bottom
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textArea);
+            showSuccess();
+          } catch (err) {
+            alert(
+              "Oops, unable to copy automatically. Please copy the text manually.",
+            );
+          }
+        }
+
+        function showSuccess() {
+          btn.innerHTML = "Copied! ✅";
+          setTimeout(() => (btn.innerHTML = originalText), 2500);
+        }
+      }
+
+      function calculateRoute() {
+        const start = document.getElementById("start-location").value;
+        if (!start) return;
+
+        // Hide all routes first
+        document.getElementById("route-maingate-g").style.display = "none";
+        document.getElementById("route-canteen-g").style.display = "none";
+        document.getElementById("route-ground-g").style.display = "none";
+        document.getElementById("route-common-s").style.display = "none";
+
+        const dirBox = document.getElementById("directions-box");
+        const dirList = document.getElementById("directions-list");
+        const estTime = document.getElementById("est-time");
+        const shareBtn = document.getElementById("btn-share");
+
+        dirList.innerHTML = "";
+        dirBox.style.display = "block";
+        shareBtn.style.display = "inline-block";
+
+        // We always end up at second floor CET Lab
+        document.getElementById("route-common-s").style.display = "block";
+
+        // Auto-highlight CET Lab as the target
+        showInfo(
+          "CET LAB (Venue)",
+          "Main event space for the Techfest Robotics Workshop. Registration desk inside.",
+          "poi-cetlab",
+        );
+
+        if (start === "maingate") {
+          document.getElementById("route-maingate-g").style.display = "block";
+          document
+            .getElementById("route-common-s")
+            .setAttribute("stroke", "#ef4444");
+          estTime.innerText = "⏱️ ~4 mins walk";
+          dirList.innerHTML = `
+          <li style="margin-bottom: 4px;">Enter through the <b>Main Gate</b> and go straight.</li>
+          <li style="margin-bottom: 4px;">Turn left up the corridor, then right into the main hallway.</li>
+          <li style="margin-bottom: 4px;">Follow the <b>flowing animated path</b> down the hallway.</li>
+          <li style="margin-bottom: 12px;">At the end, turn right and take the stairs up to the 2nd Floor.</li>
+          <button class="btn btn-sm btn-primary" onclick="switchFloor('second')" style="width: 100%; margin-bottom: 12px; font-weight: bold; font-size: 14px;">Continue Route on 2nd Floor &rarr;</button>
+          <li style="margin-bottom: 4px;">On the 2nd Floor, follow the path right, down, and left to reach the <b>CET Lab</b>.</li>
+        `;
+          switchFloor("ground");
+        } else if (start === "canteen") {
+          document.getElementById("route-canteen-g").style.display = "block";
+          document
+            .getElementById("route-common-s")
+            .setAttribute("stroke", "#2563eb");
+          estTime.innerText = "⏱️ ~3 mins walk";
+          dirList.innerHTML = `
+          <li style="margin-bottom: 4px;">Exit the <b>Canteen</b> and walk south.</li>
+          <li style="margin-bottom: 4px;">Follow the <b>flowing animated path</b> down the main hallway.</li>
+          <li style="margin-bottom: 12px;">At the end, turn right and take the stairs up to the 2nd Floor.</li>
+          <button class="btn btn-sm btn-primary" onclick="switchFloor('second')" style="width: 100%; margin-bottom: 12px; font-weight: bold; font-size: 14px;">Continue Route on 2nd Floor &rarr;</button>
+          <li style="margin-bottom: 4px;">On the 2nd Floor, follow the path right, down, and left to reach the <b>CET Lab</b>.</li>
+        `;
+          switchFloor("ground");
+        } else if (start === "ground") {
+          document.getElementById("route-ground-g").style.display = "block";
+          document
+            .getElementById("route-common-s")
+            .setAttribute("stroke", "#059669");
+          estTime.innerText = "⏱️ ~2 mins walk";
+          dirList.innerHTML = `
+          <li style="margin-bottom: 4px;">From the <b>Ground Yard</b>, walk south towards the main hallway.</li>
+          <li style="margin-bottom: 4px;">Follow the <b>flowing animated path</b> to the bottom staircase.</li>
+          <li style="margin-bottom: 12px;">Take the stairs up to the 2nd Floor.</li>
+          <button class="btn btn-sm btn-primary" onclick="switchFloor('second')" style="width: 100%; margin-bottom: 12px; font-weight: bold; font-size: 14px;">Continue Route on 2nd Floor &rarr;</button>
+          <li style="margin-bottom: 4px;">On the 2nd Floor, follow the path right, down, and left to reach the <b>CET Lab</b>.</li>
+        `;
+          switchFloor("ground");
+        }
+      }
+
+      // Default to Main Gate on load
+      window.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("start-location").value = "maingate";
+        calculateRoute();
+      });
+    </script>
+
+    <script type="module">
+      import { guardPageAccess } from "./scripts/auth.js";
+      guardPageAccess(["Public"]);
+    </script>
+  </body>
+</html>

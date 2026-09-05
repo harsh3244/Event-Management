@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap");
 
 :root {
   --bg-page: #f8fafc;
@@ -29,7 +29,11 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Lexend', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    "Lexend",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -311,7 +315,9 @@ main.main-content {
   margin-bottom: 4px;
 }
 
-.form-input, .form-select, .form-textarea {
+.form-input,
+.form-select,
+.form-textarea {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border-color);
@@ -322,7 +328,9 @@ main.main-content {
   background: #ffffff;
 }
 
-.form-input:focus, .form-select:focus, .form-textarea:focus {
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
   border-color: var(--primary-blue);
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
 }
@@ -373,10 +381,26 @@ table.data-table tr:last-child td {
   white-space: nowrap;
 }
 
-.badge-success { background: var(--success-light); color: var(--success-green); border: 1px solid #a7f3d0; }
-.badge-warning { background: var(--warning-light); color: var(--warning-amber); border: 1px solid #fde68a; }
-.badge-danger { background: var(--danger-light); color: var(--danger-red); border: 1px solid #fecaca; }
-.badge-info { background: var(--primary-light); color: var(--primary-blue); border: 1px solid #bfdbfe; }
+.badge-success {
+  background: var(--success-light);
+  color: var(--success-green);
+  border: 1px solid #a7f3d0;
+}
+.badge-warning {
+  background: var(--warning-light);
+  color: var(--warning-amber);
+  border: 1px solid #fde68a;
+}
+.badge-danger {
+  background: var(--danger-light);
+  color: var(--danger-red);
+  border: 1px solid #fecaca;
+}
+.badge-info {
+  background: var(--primary-light);
+  color: var(--primary-blue);
+  border: 1px solid #bfdbfe;
+}
 
 /* Metrics Grid - 2 Column on Mobile */
 .metrics-grid {
@@ -478,7 +502,8 @@ footer.app-footer {
     font-size: 0.78rem;
   }
 
-  table.data-table th, table.data-table td {
+  table.data-table th,
+  table.data-table td {
     padding: 6px 8px;
   }
 }
@@ -489,7 +514,11 @@ footer.app-footer {
     background: #ffffff !important;
     color: #000000 !important;
   }
-  header.app-header, .btn-no-print, nav.nav-menu, footer.app-footer, .search-filter-box {
+  header.app-header,
+  .btn-no-print,
+  nav.nav-menu,
+  footer.app-footer,
+  .search-filter-box {
     display: none !important;
   }
   main.main-content {
@@ -512,7 +541,8 @@ footer.app-footer {
   table.data-table {
     border: 1px solid #000000 !important;
   }
-  table.data-table th, table.data-table td {
+  table.data-table th,
+  table.data-table td {
     border: 1px solid #000000 !important;
     color: #000000 !important;
     padding: 6px 8px !important;
