@@ -47,6 +47,25 @@
         outline: 3px solid #2563eb;
         outline-offset: 4px;
       }
+
+      .ground-floor {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        display: none;
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: #111827;
+        color: #ffffff;
+        font: 600 14px sans-serif;
+        cursor: pointer;
+      }
+
+      .ground-floor:focus-visible {
+        outline: 3px solid #2563eb;
+        outline-offset: 3px;
+      }
     </style>
   </head>
   <body>
@@ -64,17 +83,29 @@
           type="button"
           aria-label="Show first floor map"
         ></button>
+        <button class="ground-floor" id="ground-floor" type="button">
+          Ground Floor
+        </button>
       </div>
     </main>
 
     <script>
       const mapImage = document.getElementById("venue-map");
       const pressHere = document.getElementById("press-here");
+      const groundFloor = document.getElementById("ground-floor");
 
       pressHere.addEventListener("click", () => {
         mapImage.src = "../assets/images/ffmap.png";
         mapImage.alt = "First floor map";
         pressHere.remove();
+        groundFloor.style.display = "block";
+      });
+
+      groundFloor.addEventListener("click", () => {
+        mapImage.src = "../assets/images/gfmap.png";
+        mapImage.alt = "Ground floor map";
+        groundFloor.style.display = "none";
+        mapImage.insertAdjacentElement("afterend", pressHere);
       });
     </script>
   </body>
