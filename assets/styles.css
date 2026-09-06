@@ -445,9 +445,16 @@ table.data-table tr:last-child td {
 footer.app-footer {
   background: #ffffff;
   border-top: 1px solid var(--border-color);
-  padding: 12px;
+  padding: 16px 12px;
   text-align: center;
   margin-top: auto;
+}
+
+.footer-logo {
+  display: block;
+  width: min(180px, 55vw);
+  height: auto;
+  margin: 8px auto 0;
 }
 
 .footer-text {
@@ -455,6 +462,20 @@ footer.app-footer {
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.2px;
+}
+
+.footer-name {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-main);
+  font-size: 1rem;
+}
+
+.footer-presenting {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  font-weight: 500;
 }
 
 /* Mobile Specific Tweaks */

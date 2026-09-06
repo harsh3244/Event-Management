@@ -10,12 +10,31 @@
         margin: 0;
         min-height: 100%;
         background: #ffffff;
+        font-family: sans-serif;
       }
 
       .map-page {
         display: flex;
+        flex-direction: column;
         justify-content: center;
         min-height: 100vh;
+      }
+
+      .map-heading {
+        padding: 20px 16px 12px;
+        text-align: center;
+        color: #111827;
+      }
+
+      .map-heading h1 {
+        margin: 0;
+        font-size: clamp(1.3rem, 4vw, 2rem);
+      }
+
+      .map-heading p {
+        margin: 4px 0 0;
+        color: #6b7280;
+        font-size: 0.85rem;
       }
 
       .map-frame {
@@ -66,10 +85,41 @@
         outline: 3px solid #2563eb;
         outline-offset: 3px;
       }
+
+      .app-footer {
+        padding: 16px 12px;
+        border-top: 1px solid #e5e7eb;
+        text-align: center;
+        color: #6b7280;
+      }
+
+      .footer-name {
+        display: block;
+        margin-top: 2px;
+        color: #111827;
+        font-size: 1rem;
+      }
+
+      .footer-presenting {
+        display: block;
+        margin-top: 3px;
+        font-size: 0.72rem;
+      }
+
+      .footer-logo {
+        display: block;
+        width: min(180px, 55vw);
+        height: auto;
+        margin: 8px auto 0;
+      }
     </style>
   </head>
   <body>
     <main class="map-page">
+      <header class="map-heading">
+        <h1>Government Polytechnic Mumbai</h1>
+        <p>CET Lab Map</p>
+      </header>
       <div class="map-frame">
         <img
           class="map-image"
@@ -88,6 +138,17 @@
         </button>
       </div>
     </main>
+
+    <footer class="app-footer">
+      <div>Designed By</div>
+      <strong class="footer-name">Harshvardhan Hajgude</strong>
+      <span class="footer-presenting">Presenting</span>
+      <img
+        class="footer-logo"
+        src="../assets/images/quantumlogo.png"
+        alt="Quantum Coders"
+      />
+    </footer>
 
     <script>
       const mapImage = document.getElementById("venue-map");
