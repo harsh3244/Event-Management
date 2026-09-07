@@ -750,14 +750,14 @@ header.app-header {
 }
 
 footer.app-footer {
-  background: var(--primary-navy) !important;
-  border-top: 3px solid #102a3d !important;
+  background: #ffffff !important;
+  border-top: 1px solid var(--border-color) !important;
 }
 
 .footer-text,
 .footer-name,
 .footer-presenting {
-  color: #ffffff !important;
+  color: var(--text-main) !important;
 }
 
 main.main-content {
