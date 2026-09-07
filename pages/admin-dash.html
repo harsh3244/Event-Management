@@ -337,8 +337,8 @@
 
     <!-- Firebase Integration Script -->
     <script type="module">
-          import { guardPageAccess, DEFAULT_ROLES } from "./scripts/auth.js";
-          import { db } from "./scripts/firebase-config.js";
+          import { guardPageAccess, DEFAULT_ROLES } from "../scripts/auth.js";
+          import { db } from "../scripts/firebase-config.js";
           import { collection, doc, setDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
           // Guard page access for Admins only
@@ -476,10 +476,6 @@
             }
           });
 
-          // CSV Import Logic
-          document.getElementById("btn-import-csv").addEventListener("click", () => {
-            const fileInput = document.getElementById("csv-file-input");
-            const file = fileInput.files[0];
           // Smart Multi-Format Row Parser (Handles Tabs, Commas, Multi-space & Excel rows)
           function parseStudentRow(line) {
             if (!line || !line.trim()) return null;
