@@ -125,6 +125,14 @@ export function guardPageAccess(allowedRoles = []) {
 export function updateUserNavUI(user, role) {
   const userContainer = document.getElementById("nav-user-badge");
   if (!userContainer) return;
+  document.body.classList.toggle("organizer-signed-in", Boolean(user));
+  const organizerOptions = document.getElementById("organizer-options");
+  if (organizerOptions) organizerOptions.hidden = !user;
+
+  if (!user && organizerOptions) {
+    userContainer.innerHTML = "";
+    return;
+  }
 
   if (user) {
     userContainer.innerHTML = `
