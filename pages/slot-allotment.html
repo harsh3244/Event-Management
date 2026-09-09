@@ -47,6 +47,10 @@
           <span class="badge badge-success">Authorized staff</span>
         </div>
         <p class="card-subtitle">Available to Main Admin, Semi-Admin, Dipesh, Vedika, and Omsai access roles. Remaining students are shown first; allotted students move to the bottom.</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px">
+          <button id="btn-auto-allot-slots" class="btn btn-primary" type="button">Auto Allot Slots</button>
+          <span id="auto-allot-summary" style="font-size: 0.82rem; color: #475569">Slot 1: CO SY, CO TY, AIML TY · Slot 2: IT SY, IT TY, AIML SY</span>
+        </div>
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -79,7 +83,7 @@
       import { guardPageAccess, getUserRole } from "../scripts/auth.js";
       import { auth, db } from "../scripts/firebase-config.js";
       import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-      import { collection, doc, getDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+      import { collection, doc, getDoc, onSnapshot, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
       guardPageAccess(["Public"]);
 
@@ -125,6 +129,65 @@
         element.textContent = message;
         element.style.color = color;
       }
+
+      function getStudentYear(enrollmentNo) {
+        const normalized = String(enrollmentNo || "").replace(/\s/g, "").toUpperCase();
+        const admissionYear = normalized.slice(2, 4);
+        if (admissionYear === "25") return "SY";
+        if (admissionYear === "24") return "TY";
+        return "UNKNOWN";
+      }
+
+      function getAutomaticSlot(student) {
+        const department = String(student.department || "").trim().toUpperCase();
+        const year = getStudentYear(student.enrollmentNo);
+        if ((department === "CO" && (year === "SY" || year === "TY")) || (department === "AIML" && year === "TY")) return "Slot 1";
+        if ((department === "IT" && (year === "SY" || year === "TY")) || (department === "AIML" && year === "SY")) return "Slot 2";
+        return "";
+      }
+
+      document.getElementById("btn-auto-allot-slots").addEventListener("click", async () => {
+        if (!students.length) {
+          showStatus("allocation-status", "No students are available to allot.", "#b91c1c");
+          return;
+        }
+        if (!confirm("Automatically allot all matching students to Slot 1 or Slot 2? Existing matching allocations will be updated.")) return;
+
+        const batch = writeBatch(db);
+        const counts = { "Slot 1": 0, "Slot 2": 0, unmatched: 0 };
+        students.forEach((student) => {
+          const slot = getAutomaticSlot(student);
+          if (!slot || !student.email) {
+            counts.unmatched++;
+            return;
+          }
+          counts[slot]++;
+        });
+
+        try {
+          const matchingStudents = students.filter((student) => getAutomaticSlot(student) && student.email);
+          const operations = await Promise.all(matchingStudents.map(async (student) => {
+            const email = student.email.toLowerCase().trim();
+            const key = await emailKey(email);
+            batch.set(doc(db, "slotAssignments", key), {
+              emailKey: key,
+              email,
+              name: student.name || "",
+              department: student.department || "",
+              enrollmentNo: student.enrollmentNo || "",
+              slot: getAutomaticSlot(student),
+              updatedAt: new Date().toISOString(),
+            });
+          }));
+          void operations;
+          await batch.commit();
+          document.getElementById("auto-allot-summary").textContent = `Slot 1: ${counts["Slot 1"]} · Slot 2: ${counts["Slot 2"]} · Remaining/unmatched: ${counts.unmatched}`;
+          showStatus("allocation-status", "Automatic slot allotment completed. You can change any student using the table below.", "#047857");
+        } catch (error) {
+          console.error(error);
+          showStatus("allocation-status", "Automatic slot allotment failed: " + error.message, "#b91c1c");
+        }
+      });
 
       function renderAllocationTable() {
         const tbody = document.getElementById("allocation-table-body");
