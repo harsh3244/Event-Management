@@ -29,6 +29,13 @@ export const DEFAULT_ROLES = {
   "mariamtoofani8109@gmail.com": "Grievance",
 };
 
+export const UNAUTHORIZED_LOGIN_MESSAGE =
+  "This System is Secured and You dont have access to login, Security Check by Harshvardhan Hajgude";
+
+export function isOrganizerEmail(email) {
+  return Boolean(email && DEFAULT_ROLES[email.toLowerCase().trim()]);
+}
+
 /**
  * Determine user role from Firestore FIRST, then fallback to dictionary
  */
@@ -60,6 +67,14 @@ export async function loginWithGoogle() {
   const result = await signInWithPopup(auth, googleProvider);
   const user = result.user;
   const email = (user.email || "").toLowerCase().trim();
+
+  if (!isOrganizerEmail(email)) {
+    await signOut(auth);
+    const error = new Error(UNAUTHORIZED_LOGIN_MESSAGE);
+    error.code = "auth/unauthorized-organizer";
+    throw error;
+  }
+
   const role = await getUserRole(email);
 
   // Background non-blocking user profile sync
@@ -100,6 +115,13 @@ export function guardPageAccess(allowedRoles = []) {
     }
 
     const email = (user.email || "").toLowerCase().trim();
+    if (!isOrganizerEmail(email)) {
+      await signOut(auth);
+      alert(UNAUTHORIZED_LOGIN_MESSAGE);
+      window.location.href = "login.html";
+      return;
+    }
+
     const role = await getUserRole(email);
 
     // Check permission

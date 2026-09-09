@@ -127,7 +127,10 @@
     </footer>
 
     <script type="module">
-      import { loginWithGoogle } from "../scripts/auth.js";
+      import {
+        loginWithGoogle,
+        UNAUTHORIZED_LOGIN_MESSAGE,
+      } from "../scripts/auth.js";
 
       document
         .getElementById("btn-google-login")
@@ -167,6 +170,8 @@
             } else if (err.code === "auth/popup-closed-by-user") {
               msg.innerHTML =
                 '<span style="color: #d97706;">Login popup was closed before completing authentication. Please try again.</span>';
+            } else if (err.code === "auth/unauthorized-organizer") {
+              msg.innerHTML = `<span style="color: #dc2626;">${UNAUTHORIZED_LOGIN_MESSAGE}</span>`;
             } else {
               msg.innerHTML = `<span style="color: #dc2626;">Login Error (${err.code || "Auth Error"}): ${err.message}</span>`;
             }
