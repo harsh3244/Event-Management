@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Slot Allotment | Techfest Robotics</title>
+    <link rel="stylesheet" href="../assets/styles.css?v=3.0" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-container">
+        <a href="../pages/index.html" class="brand-logo">
+          <div class="brand-icon">🗓️</div>
+          <div class="brand-text">
+            <h1>Slot Allotment</h1>
+            <span>Techfest Robotics • GP Mumbai</span>
+          </div>
+        </a>
+        <nav class="nav-menu">
+          <a href="../pages/index.html" class="nav-link">Home</a>
+          <a href="../pages/student-dash.html" class="nav-link">Student Dash</a>
+          <a href="../pages/slot-allotment.html" class="nav-link active">Slot</a>
+          <a href="../pages/login.html" class="nav-link">Organizer Login</a>
+        </nav>
+        <div id="nav-user-badge"></div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="card">
+        <div class="card-title">
+          <span>Find your allotted slot</span>
+          <span class="badge badge-info">Mail id lookup</span>
+        </div>
+        <p class="card-subtitle">Enter the mail id used during registration. Your slot details are shown only after an exact match.</p>
+        <form id="slot-lookup-form" style="display: flex; gap: 8px; flex-wrap: wrap">
+          <input id="lookup-email" class="form-input" type="email" required placeholder="Enter your mail id" style="flex: 1; min-width: 220px" />
+          <button class="btn btn-primary" type="submit">View Slot</button>
+        </form>
+        <div id="lookup-status" style="margin-top: 12px; font-weight: 700"></div>
+        <div id="slot-result" class="card" hidden style="margin-top: 14px; border: 1px solid #bfdbfe; background: #eff6ff"></div>
+      </section>
+
+      <section id="staff-panel" class="card" hidden>
+        <div class="card-title">
+          <span>Staff slot allocation</span>
+          <span class="badge badge-success">Authorized staff</span>
+        </div>
+        <p class="card-subtitle">Available to Main Admin, Semi-Admin, Dipesh, Vedika, and Omsai access roles.</p>
+        <form id="allocation-form" style="display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
+          <input id="allocation-email" class="form-input" type="email" required placeholder="Student mail id" />
+          <input id="allocation-slot" class="form-input" required placeholder="Slot e.g. 10:00 AM - 11:00 AM" />
+          <button class="btn btn-success" type="submit">Save Slot</button>
+        </form>
+        <div id="allocation-status" style="margin-top: 10px; font-weight: 700"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-text">Designed By</div>
+      <a href="https://harsh3244.github.io/Harshvardhan-Hajgude/" class="footer-name" target="_blank" rel="noopener">Harshvardhan Hajgude</a>
+      <span class="footer-text footer-presenting">Presenting</span>
+      <a href="https://quantumcoders.tech/" target="_blank" rel="noopener"><img class="footer-logo" src="../assets/images/quantumlogo.png" alt="Quantum Coders" /></a>
+    </footer>
+
+    <script type="module">
+      import { guardPageAccess, getUserRole } from "../scripts/auth.js";
+      import { auth, db } from "../scripts/firebase-config.js";
+      import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
+      import { collection, doc, getDoc, getDocs, query, setDoc, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+      guardPageAccess(["Public"]);
+
+      const staffRoles = ["Main Admin", "Semi-Admin", "Attendance", "Manager", "Grievance/Media"];
+      const staffPanel = document.getElementById("staff-panel");
+
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) return;
+        const role = await getUserRole(user.email);
+        if (staffRoles.includes(role)) staffPanel.hidden = false;
+      });
+
+      async function emailKey(email) {
+        const bytes = new TextEncoder().encode(email.toLowerCase().trim());
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
+      function showStatus(id, message, color) {
+        const element = document.getElementById(id);
+        element.textContent = message;
+        element.style.color = color;
+      }
+
+      document.getElementById("slot-lookup-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const email = document.getElementById("lookup-email").value.trim().toLowerCase();
+        const result = document.getElementById("slot-result");
+        result.hidden = true;
+        showStatus("lookup-status", "Checking slot...", "#2563eb");
+        try {
+          const snapshot = await getDoc(doc(db, "slotAssignments", await emailKey(email)));
+          if (!snapshot.exists()) {
+            showStatus("lookup-status", "No slot was found for this mail id.", "#b91c1c");
+            return;
+          }
+          const slot = snapshot.data();
+          result.innerHTML = `<strong style="font-size: 1.1rem; color: #1e3a8a">Allotted slot: ${slot.slot}</strong><div style="margin-top: 6px; color: #475569">${slot.name || "Registered student"} · ${slot.department || ""} · ${slot.enrollmentNo || ""}</div>`;
+          result.hidden = false;
+          showStatus("lookup-status", "Slot found.", "#047857");
+        } catch (error) {
+          console.error(error);
+          showStatus("lookup-status", "Unable to check the slot right now.", "#b91c1c");
+        }
+      });
+
+      document.getElementById("allocation-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const email = document.getElementById("allocation-email").value.trim().toLowerCase();
+        const slot = document.getElementById("allocation-slot").value.trim();
+        try {
+          const studentSnapshot = await getDocs(query(collection(db, "students"), where("email", "==", email)));
+          if (studentSnapshot.empty) {
+            showStatus("allocation-status", "Add this student with the same mail id first.", "#b91c1c");
+            return;
+          }
+          const student = studentSnapshot.docs[0].data();
+          await setDoc(doc(db, "slotAssignments", await emailKey(email)), {
+            emailKey: await emailKey(email),
+            email,
+            name: student.name || "",
+            department: student.department || "",
+            enrollmentNo: student.enrollmentNo || "",
+            slot,
+            updatedAt: new Date().toISOString(),
+          });
+          showStatus("allocation-status", "Slot saved successfully.", "#047857");
+          event.target.reset();
+        } catch (error) {
+          console.error(error);
+          showStatus("allocation-status", "Unable to save the slot.", "#b91c1c");
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -249,17 +249,21 @@
                 placeholder="Student Full Name..."
               />
               <input
+                type="email"
+                id="admin-add-email"
+                class="form-input"
+                placeholder="Mail id..."
+              />
+              <input
                 type="text"
                 id="admin-add-enroll"
                 class="form-input"
                 placeholder="Enrollment No..."
               />
               <select id="admin-add-dept" class="form-select">
-                <option value="Computer">Computer</option>
-                <option value="Mechanical">Mechanical</option>
-                <option value="Electrical">Electrical</option>
-                <option value="Civil">Civil</option>
-                <option value="Robotics">Robotics</option>
+                <option value="AIML">AIML</option>
+                <option value="CO">CO</option>
+                <option value="IT">IT</option>
               </select>
             </div>
             <button
@@ -300,7 +304,7 @@
               type="text"
               id="admin-paste-text"
               class="form-input"
-              placeholder="Paste: Aarav Sharma, EN2026001, Computer"
+              placeholder="Paste: Email Address, Department, Name, Enrollment No."
               style="width: 100%"
             />
           </div>
@@ -480,13 +484,13 @@
           function parseStudentRow(line) {
             if (!line || !line.trim()) return null;
             const raw = line.trim();
-            if (raw.toLowerCase().startsWith("name") || raw.toLowerCase().startsWith("student")) return null;
+            if (/^(email address|email|department|name|student|enrollment)/i.test(raw)) return null;
 
             // 1. Tab-separated (Excel / Google Sheets)
             if (raw.includes("\t")) {
               const parts = raw.split("\t").map(p => p.trim()).filter(p => p);
               if (parts.length >= 2) {
-                return { name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" };
+                return { email: parts[0], department: parts[1], name: parts[2], enrollmentNo: parts[3] };
               }
             }
 
@@ -494,14 +498,14 @@
             if (raw.includes(",")) {
               const parts = raw.split(",").map(p => p.trim()).filter(p => p);
               if (parts.length >= 2) {
-                return { name: parts[0], enrollmentNo: parts[1], department: parts[2] || "Robotics" };
+                return { email: parts[0], department: parts[1], name: parts[2], enrollmentNo: parts[3] };
               }
             }
 
             // 3. Multi-space separated (Copied tables)
             const multiSpace = raw.split(/\s{2,}/).map(p => p.trim()).filter(p => p);
             if (multiSpace.length >= 2) {
-              return { name: multiSpace[0], enrollmentNo: multiSpace[1], department: multiSpace[2] || "Robotics" };
+              return { email: multiSpace[0], department: multiSpace[1], name: multiSpace[2], enrollmentNo: multiSpace[3] };
             }
 
             // 4. Regex Enrollment Pattern Extraction (e.g. FS25AI012)
@@ -510,7 +514,7 @@
               const enroll = match[1];
               const name = raw.replace(enroll, "").replace(/[0-9]{10}/, "").trim();
               if (name.length >= 2) {
-                return { name: name, enrollmentNo: enroll, department: "Robotics" };
+                return { name: name, email: "", enrollmentNo: enroll, department: "AIML" };
               }
             }
 
@@ -529,13 +533,14 @@
             try {
               const batch = writeBatch(db);
               studentArray.forEach((s, i) => {
-                if (s && s.name && s.enrollmentNo) {
+                if (s && s.name && s.email && s.enrollmentNo) {
                   const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
                   const ref = doc(db, "students", docId);
                   batch.set(ref, {
                     name: s.name,
+                    email: s.email.toLowerCase().trim(),
                     enrollmentNo: s.enrollmentNo,
-                    department: s.department || "Robotics",
+                    department: s.department || "AIML",
                     present: false,
                     updatedAt: new Date().toISOString()
                   }, { merge: true });
@@ -557,13 +562,14 @@
             count = 0;
             for (let i = 0; i < studentArray.length; i++) {
               const s = studentArray[i];
-              if (s && s.name && s.enrollmentNo) {
+              if (s && s.name && s.email && s.enrollmentNo) {
                 const docId = s.enrollmentNo.replace(/[^a-zA-Z0-9]/g, "") || `std_${Date.now()}_${i}`;
                 try {
                   await setDoc(doc(db, "students", docId), {
                     name: s.name,
+                    email: s.email.toLowerCase().trim(),
                     enrollmentNo: s.enrollmentNo,
-                    department: s.department || "Robotics",
+                    department: s.department || "AIML",
                     present: false,
                     updatedAt: new Date().toISOString()
                   }, { merge: true });
@@ -621,16 +627,18 @@
           // Single Student Add
           document.getElementById("btn-admin-add-single").addEventListener("click", async () => {
             const name = document.getElementById("admin-add-name").value.trim();
+            const email = document.getElementById("admin-add-email").value.trim().toLowerCase();
             const enroll = document.getElementById("admin-add-enroll").value.trim();
             const dept = document.getElementById("admin-add-dept").value;
             const statusDiv = document.getElementById("csv-import-status");
 
-            if (!name || !enroll) {
-              alert("Please enter Student Name and Enrollment No.");
+            if (!name || !email || !enroll) {
+              alert("Please enter Student Name, Mail id, and Enrollment No.");
               return;
             }
-            await adminSaveBatch([{ name, enrollmentNo: enroll, department: dept }], statusDiv);
+            await adminSaveBatch([{ name, email, enrollmentNo: enroll, department: dept }], statusDiv);
             document.getElementById("admin-add-name").value = "";
+            document.getElementById("admin-add-email").value = "";
             document.getElementById("admin-add-enroll").value = "";
           });
 
@@ -649,7 +657,7 @@
               if (item) parsed.push(item);
             });
             if (parsed.length === 0) {
-              alert("Could not parse valid student rows. Ensure format is: Name, Enrollment No, Department");
+              alert("Could not parse valid student rows. Ensure format is: Email Address, Department, Name, Enrollment No.");
               return;
             }
             await adminSaveBatch(parsed, statusDiv);
@@ -660,16 +668,16 @@
           document.getElementById("btn-seed-sample").addEventListener("click", async () => {
             const statusDiv = document.getElementById("csv-import-status");
             const sampleStudents = [
-              { name: "Aarav Sharma", enrollmentNo: "EN2026001", department: "Computer" },
-              { name: "Ananya Patel", enrollmentNo: "EN2026002", department: "Mechanical" },
-              { name: "Rohan Deshmukh", enrollmentNo: "EN2026003", department: "Electrical" },
-              { name: "Siddhi Shinde", enrollmentNo: "EN2026004", department: "Computer" },
-              { name: "Aditya Jadhav", enrollmentNo: "EN2026005", department: "Civil" },
-              { name: "Tanvi Sawant", enrollmentNo: "EN2026006", department: "Robotics" },
-              { name: "Yash Kulkarni", enrollmentNo: "EN2026007", department: "Mechanical" },
-              { name: "Ishika Mane", enrollmentNo: "EN2026008", department: "Electrical" },
-              { name: "Pranav Joshi", enrollmentNo: "EN2026009", department: "Computer" },
-              { name: "Neha Pawar", enrollmentNo: "EN2026010", department: "Robotics" }
+              { name: "Aarav Sharma", email: "aarav@example.com", enrollmentNo: "EN2026001", department: "AIML" },
+              { name: "Ananya Patel", email: "ananya@example.com", enrollmentNo: "EN2026002", department: "CO" },
+              { name: "Rohan Deshmukh", email: "rohan@example.com", enrollmentNo: "EN2026003", department: "IT" },
+              { name: "Siddhi Shinde", email: "siddhi@example.com", enrollmentNo: "EN2026004", department: "AIML" },
+              { name: "Aditya Jadhav", email: "aditya@example.com", enrollmentNo: "EN2026005", department: "CO" },
+              { name: "Tanvi Sawant", email: "tanvi@example.com", enrollmentNo: "EN2026006", department: "IT" },
+              { name: "Yash Kulkarni", email: "yash@example.com", enrollmentNo: "EN2026007", department: "AIML" },
+              { name: "Ishika Mane", email: "ishika@example.com", enrollmentNo: "EN2026008", department: "CO" },
+              { name: "Pranav Joshi", email: "pranav@example.com", enrollmentNo: "EN2026009", department: "IT" },
+              { name: "Neha Pawar", email: "neha@example.com", enrollmentNo: "EN2026010", department: "AIML" }
             ];
             await adminSaveBatch(sampleStudents, statusDiv);
           });

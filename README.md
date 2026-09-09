@@ -38,3 +38,11 @@ To apply the production Role-Based Access Control (RBAC) security rules:
 ## 🚀 Live Site & Deployment
 
 - Live GitHub Pages URL: `https://harsh3244.github.io/Event-Management-/`
+
+## Slot Allotment
+
+- Students use [`pages/slot-allotment.html`](pages/slot-allotment.html) and enter the mail id used during registration to view their allotted slot.
+- Main Admin, Semi-Admin, Dipesh (Attendance), Vedika (Manager), and Omsai (Grievance/Media) can save slots from the same page after signing in.
+- Student roster entry now uses: `Name, Mail id, Enrollment No, Department`.
+- Departments are limited to `AIML`, `CO`, and `IT`.
+- Publish [`firebase/firestore.rules`](firebase/firestore.rules) after deploying this feature.

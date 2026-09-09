@@ -11,6 +11,30 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    function isSlotManager() {
+      return request.auth != null && (
+        request.auth.token.email in [
+          'harshvardhanhajgude3244u@gmail.com',
+          'harshhajgude3244u@gmail.com',
+          'harshvardhanhajgude@gmail.com',
+          'sairane498@gmail.com',
+          'anushkabavge25@gmail.com',
+          'lraut9670@gmail.com',
+          'gurav.vedika22@gmail.com',
+          'omsaibhalekar2808@gmail.com'
+        ] ||
+        get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role in [
+          'Main Admin', 'Semi-Admin', 'Attendance', 'Manager', 'Grievance/Media'
+        ]
+      );
+    }
+
+    match /slotAssignments/{document} {
+      // Public users can fetch one known hashed document, but cannot list slots.
+      allow get: if true;
+      allow list, create, update, delete: if isSlotManager();
+    }
+
     match /student_grievances/{document=**} {
       allow read, write: if true;
     }
