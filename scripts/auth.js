@@ -15,16 +15,17 @@ export const DEFAULT_ROLES = {
   "harshvardhanhajgude3244u@gmail.com": "Main Admin",
   "harshhajgude3244u@gmail.com": "Main Admin",
   "harshvardhanhajgude@gmail.com": "Main Admin",
-  "sairane498@gmail.com": "Main Admin",
-  "anushkabavge25@gmail.com": "Semi-Admin",
+  "sairane45@gmail.com": "Main Admin",
+  "anushkabawge25@gmail.com": "Semi-Admin",
   "gurav.vedika22@gmail.com": "Manager",
   "prajyotvmestry05@gmail.com": "Monitor",
   "shravanikadam178@gmail.com": "Monitor",
   "lraut9670@gmail.com": "Attendance",
   "drishadhangale8183@gmail.com": "Grievance",
   "omsaibhalekar2808@gmail.com": "Grievance/Media",
+  "kargejanhvi@gmail.com": "Grievance",
+  "aalekkanawade01@gmail.com": "Grievance",
   "mariamtoofani8109@gmail.com": "Grievance",
-  "imaalek007@gmail.com": "Grievance",
 };
 
 /**
@@ -33,6 +34,10 @@ export const DEFAULT_ROLES = {
 export async function getUserRole(email) {
   if (!email) return "Student";
   const cleanEmail = email.toLowerCase().trim();
+
+  // The organizer allowlist is authoritative, even if an old Student profile
+  // was previously written to Firestore for the same email.
+  if (DEFAULT_ROLES[cleanEmail]) return DEFAULT_ROLES[cleanEmail];
 
   try {
     const userRef = doc(db, "users", cleanEmail);
@@ -44,7 +49,7 @@ export async function getUserRole(email) {
     console.warn("Firestore role check fallback:", err);
   }
 
-  return DEFAULT_ROLES[cleanEmail] || "Student";
+  return "Student";
 }
 
 /**

@@ -17,11 +17,17 @@ service cloud.firestore {
           'harshvardhanhajgude3244u@gmail.com',
           'harshhajgude3244u@gmail.com',
           'harshvardhanhajgude@gmail.com',
-          'sairane498@gmail.com',
-          'anushkabavge25@gmail.com',
+          'sairane45@gmail.com',
+          'anushkabawge25@gmail.com',
           'lraut9670@gmail.com',
           'gurav.vedika22@gmail.com',
-          'omsaibhalekar2808@gmail.com'
+          'omsaibhalekar2808@gmail.com',
+          'drishadhangale8183@gmail.com',
+          'prajyotvmestry05@gmail.com',
+          'kargejanhvi@gmail.com',
+          'shravanikadam178@gmail.com',
+          'aalekkanawade01@gmail.com',
+          'mariamtoofani8109@gmail.com'
         ] ||
         get(/databases/$(database)/documents/users/$(request.auth.token.email)).data.role in [
           'Main Admin', 'Semi-Admin', 'Attendance', 'Manager', 'Grievance/Media'

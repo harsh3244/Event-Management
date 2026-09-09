@@ -22,16 +22,17 @@ To apply the production Role-Based Access Control (RBAC) security rules:
 | Team Member          | Role Level      | Authorized Email                     |
 | -------------------- | --------------- | ------------------------------------ |
 | Harshvardhan Hajgude | Main Admin      | `harshvardhanhajgude3244u@gmail.com` |
-| Sai Rane             | Main Admin      | `sairane498@gmail.com`               |
-| Anushka Bavge        | Semi-Admin      | `anushkabavge25@gmail.com`           |
+| Sai Rane             | Main Admin      | `sairane45@gmail.com`                |
+| Anushka Bavge        | Semi-Admin      | `anushkabawge25@gmail.com`           |
 | Vedika Gurav         | Manager         | `gurav.vedika22@gmail.com`           |
 | Prajyot Mestry       | Monitor         | `prajyotvmestry05@gmail.com`         |
 | Shravani Kadam       | Monitor         | `shravanikadam178@gmail.com`         |
 | Dipesh Raut          | Attendance      | `lraut9670@gmail.com`                |
 | Rishit Adhangale     | Grievance       | `drishadhangale8183@gmail.com`       |
 | Omsai Bhalekar       | Grievance/Media | `omsaibhalekar2808@gmail.com`        |
+| Jhanvi Karge          | Grievance       | `kargejanhvi@gmail.com`              |
 | Mariam               | Grievance       | `mariamtoofani8109@gmail.com`        |
-| Aalek Kande          | Grievance       | `imaalek007@gmail.com`               |
+| Aalek Kanawade        | Grievance       | `aalekkanawade01@gmail.com`          |
 
 ---
 
