@@ -332,6 +332,13 @@
         <p class="card-subtitle">
           Update student mail, department, name, or enrollment number. Deleting a student also removes the linked slot assignment.
         </p>
+        <input
+          id="admin-student-search"
+          class="form-input"
+          type="search"
+          placeholder="Search by mail id, name, enrollment number, or department..."
+          style="width: 100%; margin-bottom: 12px"
+        />
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -384,6 +391,8 @@
             return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
           };
 
+          let adminStudents = [];
+
           const ALL_ROLE_OPTIONS = [
             "Main Admin",
             "Semi-Admin",
@@ -406,15 +415,23 @@
           });
 
           onSnapshot(collection(db, "students"), (snap) => {
+            adminStudents = [];
+            snap.forEach((studentDoc) => adminStudents.push({ id: studentDoc.id, ...studentDoc.data() }));
+            renderAdminStudents();
+          });
+
+          function renderAdminStudents() {
             const tbody = document.getElementById("admin-student-table-body");
+            const search = document.getElementById("admin-student-search").value.trim().toLowerCase();
+            const students = adminStudents
+              .filter((student) => [student.email, student.department, student.name, student.enrollmentNo]
+                .some((value) => String(value || "").toLowerCase().includes(search)))
+              .sort((first, second) => (first.name || "").localeCompare(second.name || ""));
             tbody.innerHTML = "";
-            if (snap.empty) {
-              tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 16px">No student records found.</td></tr>';
+            if (!students.length) {
+              tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 16px">No matching student records found.</td></tr>';
               return;
             }
-            const students = [];
-            snap.forEach((studentDoc) => students.push({ id: studentDoc.id, ...studentDoc.data() }));
-            students.sort((first, second) => (first.name || "").localeCompare(second.name || ""));
             students.forEach((student) => {
               const row = document.createElement("tr");
               row.id = `student-row-${student.id}`;
@@ -427,7 +444,9 @@
               `;
               tbody.appendChild(row);
             });
-          });
+          }
+
+          document.getElementById("admin-student-search").addEventListener("input", renderAdminStudents);
 
           window.saveStudentEdit = async function (studentId) {
             const email = document.getElementById(`student-email-${studentId}`).value.trim().toLowerCase();
