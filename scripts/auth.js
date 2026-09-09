@@ -30,7 +30,7 @@ export const DEFAULT_ROLES = {
 };
 
 export const UNAUTHORIZED_LOGIN_MESSAGE =
-  "This System is Secured and You dont have access to login, Security Check by Harshvardhan Hajgude";
+  "This System is Secured and You dont have access to login,\nSecurity Check by Harshvardhan Hajgude";
 
 export function isOrganizerEmail(email) {
   return Boolean(email && DEFAULT_ROLES[email.toLowerCase().trim()]);
