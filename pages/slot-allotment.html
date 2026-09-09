@@ -46,12 +46,24 @@
           <span>Staff slot allocation</span>
           <span class="badge badge-success">Authorized staff</span>
         </div>
-        <p class="card-subtitle">Available to Main Admin, Semi-Admin, Dipesh, Vedika, and Omsai access roles.</p>
-        <form id="allocation-form" style="display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
-          <input id="allocation-email" class="form-input" type="email" required placeholder="Student mail id" />
-          <input id="allocation-slot" class="form-input" required placeholder="Slot e.g. 10:00 AM - 11:00 AM" />
-          <button class="btn btn-success" type="submit">Save Slot</button>
-        </form>
+        <p class="card-subtitle">Available to Main Admin, Semi-Admin, Dipesh, Vedika, and Omsai access roles. Remaining students are shown first; allotted students move to the bottom.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Enrollment No.</th>
+                <th>Mail id</th>
+                <th>Slot</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="allocation-table-body">
+              <tr><td colspan="6" style="text-align: center; padding: 16px">Loading students...</td></tr>
+            </tbody>
+          </table>
+        </div>
         <div id="allocation-status" style="margin-top: 10px; font-weight: 700"></div>
       </section>
     </main>
@@ -67,18 +79,40 @@
       import { guardPageAccess, getUserRole } from "../scripts/auth.js";
       import { auth, db } from "../scripts/firebase-config.js";
       import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-      import { collection, doc, getDoc, getDocs, query, setDoc, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+      import { collection, doc, getDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
       guardPageAccess(["Public"]);
 
       const staffRoles = ["Main Admin", "Semi-Admin", "Attendance", "Manager", "Grievance/Media"];
       const staffPanel = document.getElementById("staff-panel");
+      let students = [];
+      let assignments = {};
 
       onAuthStateChanged(auth, async (user) => {
         if (!user) return;
         const role = await getUserRole(user.email);
-        if (staffRoles.includes(role)) staffPanel.hidden = false;
+        if (staffRoles.includes(role)) {
+          staffPanel.hidden = false;
+          onSnapshot(collection(db, "students"), (snapshot) => {
+            students = snapshot.docs.map((studentDoc) => ({ id: studentDoc.id, ...studentDoc.data() }));
+            renderAllocationTable();
+          });
+          onSnapshot(collection(db, "slotAssignments"), (snapshot) => {
+            assignments = {};
+            snapshot.forEach((assignmentDoc) => {
+              const assignment = assignmentDoc.data();
+              assignments[(assignment.email || "").toLowerCase().trim()] = assignment;
+            });
+            renderAllocationTable();
+          });
+        }
       });
+
+      function escapeHtml(value) {
+        return String(value || "").replace(/[&<>'"]/g, (character) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+        })[character]);
+      }
 
       async function emailKey(email) {
         const bytes = new TextEncoder().encode(email.toLowerCase().trim());
@@ -91,6 +125,54 @@
         element.textContent = message;
         element.style.color = color;
       }
+
+      function renderAllocationTable() {
+        const tbody = document.getElementById("allocation-table-body");
+        if (!tbody || !staffPanel || staffPanel.hidden) return;
+        const orderedStudents = [...students].sort((first, second) => {
+          const firstAllocated = assignments[(first.email || "").toLowerCase().trim()];
+          const secondAllocated = assignments[(second.email || "").toLowerCase().trim()];
+          return Number(Boolean(firstAllocated)) - Number(Boolean(secondAllocated)) || (first.name || "").localeCompare(second.name || "");
+        });
+
+        if (!orderedStudents.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 16px">No students found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = "";
+        orderedStudents.forEach((student) => {
+          const email = (student.email || "").toLowerCase().trim();
+          const assignment = assignments[email];
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td><strong>${escapeHtml(student.name)}</strong></td>
+            <td>${escapeHtml(student.department)}</td>
+            <td>${escapeHtml(student.enrollmentNo)}</td>
+            <td><small>${escapeHtml(email)}</small></td>
+            <td><select class="form-select" id="slot-${escapeHtml(student.id)}"><option value="">Select slot</option><option value="Slot 1" ${assignment && assignment.slot === "Slot 1" ? "selected" : ""}>Slot 1</option><option value="Slot 2" ${assignment && assignment.slot === "Slot 2" ? "selected" : ""}>Slot 2</option></select><button class="btn btn-success btn-sm" style="margin-top: 4px" onclick="window.allocateStudent('${escapeHtml(student.id)}')">Save</button></td>
+            <td>${assignment ? '<span class="badge badge-success">Allocated</span>' : '<span class="badge badge-warning">Remaining</span>'}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+
+      window.allocateStudent = async function (studentId) {
+        const student = students.find((item) => item.id === studentId);
+        const slot = document.getElementById(`slot-${studentId}`).value;
+        if (!student || !student.email || !slot) {
+          showStatus("allocation-status", "Select Slot 1 or Slot 2 first.", "#b91c1c");
+          return;
+        }
+        try {
+          const key = await emailKey(student.email);
+          await setDoc(doc(db, "slotAssignments", key), { emailKey: key, email: student.email.toLowerCase().trim(), name: student.name || "", department: student.department || "", enrollmentNo: student.enrollmentNo || "", slot, updatedAt: new Date().toISOString() });
+          showStatus("allocation-status", `${student.name || "Student"} allotted to ${slot}.`, "#047857");
+        } catch (error) {
+          console.error(error);
+          showStatus("allocation-status", "Unable to save the slot.", "#b91c1c");
+        }
+      };
 
       document.getElementById("slot-lookup-form").addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -114,33 +196,6 @@
         }
       });
 
-      document.getElementById("allocation-form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const email = document.getElementById("allocation-email").value.trim().toLowerCase();
-        const slot = document.getElementById("allocation-slot").value.trim();
-        try {
-          const studentSnapshot = await getDocs(query(collection(db, "students"), where("email", "==", email)));
-          if (studentSnapshot.empty) {
-            showStatus("allocation-status", "Add this student with the same mail id first.", "#b91c1c");
-            return;
-          }
-          const student = studentSnapshot.docs[0].data();
-          await setDoc(doc(db, "slotAssignments", await emailKey(email)), {
-            emailKey: await emailKey(email),
-            email,
-            name: student.name || "",
-            department: student.department || "",
-            enrollmentNo: student.enrollmentNo || "",
-            slot,
-            updatedAt: new Date().toISOString(),
-          });
-          showStatus("allocation-status", "Slot saved successfully.", "#047857");
-          event.target.reset();
-        } catch (error) {
-          console.error(error);
-          showStatus("allocation-status", "Unable to save the slot.", "#b91c1c");
-        }
-      });
     </script>
   </body>
 </html>

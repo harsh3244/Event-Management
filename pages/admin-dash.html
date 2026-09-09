@@ -323,6 +323,32 @@
           style="font-size: 0.82rem; font-weight: 700"
         ></div>
       </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Student Data Management</span>
+          <span class="badge badge-warning">Edit / Delete</span>
+        </div>
+        <p class="card-subtitle">
+          Update student mail, department, name, or enrollment number. Deleting a student also removes the linked slot assignment.
+        </p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mail id</th>
+                <th>Department</th>
+                <th>Name</th>
+                <th>Enrollment No.</th>
+                <th style="width: 170px; text-align: center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-student-table-body">
+              <tr><td colspan="5" style="text-align: center; padding: 16px">Loading student records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </main>
 
     <!-- Mandatory Footer -->
@@ -343,10 +369,20 @@
     <script type="module">
           import { guardPageAccess, DEFAULT_ROLES } from "../scripts/auth.js";
           import { db } from "../scripts/firebase-config.js";
-          import { collection, doc, setDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+          import { collection, doc, deleteDoc, getDoc, setDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
           // Guard page access for Admins only
           guardPageAccess(["Main Admin", "Semi-Admin"]);
+
+          const escapeHtml = (value) => String(value || "").replace(/[&<>'"]/g, (character) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+          })[character]);
+
+          const emailKey = async (email) => {
+            const bytes = new TextEncoder().encode(email.toLowerCase().trim());
+            const digest = await crypto.subtle.digest("SHA-256", bytes);
+            return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          };
 
           const ALL_ROLE_OPTIONS = [
             "Main Admin",
@@ -368,6 +404,69 @@
             document.getElementById("admin-total-students").textContent = total;
             document.getElementById("admin-present-count").textContent = present;
           });
+
+          onSnapshot(collection(db, "students"), (snap) => {
+            const tbody = document.getElementById("admin-student-table-body");
+            tbody.innerHTML = "";
+            if (snap.empty) {
+              tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 16px">No student records found.</td></tr>';
+              return;
+            }
+            const students = [];
+            snap.forEach((studentDoc) => students.push({ id: studentDoc.id, ...studentDoc.data() }));
+            students.sort((first, second) => (first.name || "").localeCompare(second.name || ""));
+            students.forEach((student) => {
+              const row = document.createElement("tr");
+              row.id = `student-row-${student.id}`;
+              row.innerHTML = `
+                <td><input class="form-input" type="email" data-original-email="${escapeHtml(student.email)}" id="student-email-${escapeHtml(student.id)}" value="${escapeHtml(student.email)}" /></td>
+                <td><select class="form-select" id="student-dept-${escapeHtml(student.id)}"><option value="AIML" ${student.department === "AIML" ? "selected" : ""}>AIML</option><option value="CO" ${student.department === "CO" ? "selected" : ""}>CO</option><option value="IT" ${student.department === "IT" ? "selected" : ""}>IT</option></select></td>
+                <td><input class="form-input" id="student-name-${escapeHtml(student.id)}" value="${escapeHtml(student.name)}" /></td>
+                <td><input class="form-input" id="student-enrollment-${escapeHtml(student.id)}" value="${escapeHtml(student.enrollmentNo)}" /></td>
+                <td style="text-align: center; white-space: nowrap"><button class="btn btn-primary btn-sm" onclick="window.saveStudentEdit('${escapeHtml(student.id)}')">Save</button> <button class="btn btn-sm" style="background: #fee2e2; color: #b91c1c" onclick="window.deleteStudentRecord('${escapeHtml(student.id)}')">Delete</button></td>
+              `;
+              tbody.appendChild(row);
+            });
+          });
+
+          window.saveStudentEdit = async function (studentId) {
+            const email = document.getElementById(`student-email-${studentId}`).value.trim().toLowerCase();
+            const emailInput = document.getElementById(`student-email-${studentId}`);
+            const originalEmail = emailInput.dataset.originalEmail.trim().toLowerCase();
+            const department = document.getElementById(`student-dept-${studentId}`).value;
+            const name = document.getElementById(`student-name-${studentId}`).value.trim();
+            const enrollmentNo = document.getElementById(`student-enrollment-${studentId}`).value.trim();
+            if (!email || !name || !enrollmentNo) {
+              alert("Mail id, name, and enrollment number are required.");
+              return;
+            }
+            try {
+              await setDoc(doc(db, "students", studentId), { email, department, name, enrollmentNo, updatedAt: new Date().toISOString() }, { merge: true });
+              if (originalEmail && originalEmail !== email) {
+                const oldSlotRef = doc(db, "slotAssignments", await emailKey(originalEmail));
+                const oldSlot = await getDoc(oldSlotRef);
+                if (oldSlot.exists()) {
+                  await setDoc(doc(db, "slotAssignments", await emailKey(email)), { ...oldSlot.data(), emailKey: await emailKey(email), email, name, department, enrollmentNo });
+                  await deleteDoc(oldSlotRef);
+                }
+                emailInput.dataset.originalEmail = email;
+              }
+              alert("Student data updated successfully.");
+            } catch (error) {
+              alert("Could not update student data: " + error.message);
+            }
+          };
+
+          window.deleteStudentRecord = async function (studentId) {
+            if (!confirm("Delete this student and their slot assignment? This cannot be undone.")) return;
+            try {
+              const email = document.getElementById(`student-email-${studentId}`).value.trim().toLowerCase();
+              await deleteDoc(doc(db, "students", studentId));
+              if (email) await deleteDoc(doc(db, "slotAssignments", await emailKey(email)));
+            } catch (error) {
+              alert("Could not delete student data: " + error.message);
+            }
+          };
 
           onSnapshot(collection(db, "grievances"), (snap) => {
             let pending = 0;
