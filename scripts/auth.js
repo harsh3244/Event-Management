@@ -43,10 +43,6 @@ export async function getUserRole(email) {
   if (!email) return "Student";
   const cleanEmail = email.toLowerCase().trim();
 
-  // The organizer allowlist is authoritative, even if an old Student profile
-  // was previously written to Firestore for the same email.
-  if (DEFAULT_ROLES[cleanEmail]) return DEFAULT_ROLES[cleanEmail];
-
   try {
     const userRef = doc(db, "users", cleanEmail);
     const userSnap = await getDoc(userRef);
@@ -57,7 +53,7 @@ export async function getUserRole(email) {
     console.warn("Firestore role check fallback:", err);
   }
 
-  return "Student";
+  return DEFAULT_ROLES[cleanEmail] || "Student";
 }
 
 /**
