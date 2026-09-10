@@ -51,6 +51,26 @@
           <button id="btn-auto-allot-slots" class="btn btn-primary" type="button">Auto Allot Slots</button>
           <span id="auto-allot-summary" style="font-size: 0.82rem; color: #475569">Slot 1: CO SY, CO TY, AIML TY · Slot 2: IT SY, IT TY, AIML SY</span>
         </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px">
+          <label for="allocation-department" style="font-weight: 700">Department</label>
+          <select id="allocation-department" class="form-select">
+            <option value="ALL">All departments</option>
+          </select>
+          <label for="allocation-slot" style="font-weight: 700">Slot</label>
+          <select id="allocation-slot" class="form-select">
+            <option value="ALL">All slots</option>
+            <option value="Slot 1">Slot 1</option>
+            <option value="Slot 2">Slot 2</option>
+            <option value="UNALLOCATED">Remaining</option>
+          </select>
+          <label for="allocation-status-filter" style="font-weight: 700">Status</label>
+          <select id="allocation-status-filter" class="form-select">
+            <option value="ALL">All students</option>
+            <option value="ALLOCATED">Allocated</option>
+            <option value="REMAINING">Remaining</option>
+          </select>
+        </div>
+        <div id="allocation-counts" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px"></div>
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -91,6 +111,14 @@
       const staffPanel = document.getElementById("staff-panel");
       let students = [];
       let assignments = {};
+
+      const departmentFilter = document.getElementById("allocation-department");
+      const slotFilter = document.getElementById("allocation-slot");
+      const statusFilter = document.getElementById("allocation-status-filter");
+
+      [departmentFilter, slotFilter, statusFilter].forEach((filter) => {
+        filter.addEventListener("change", renderAllocationTable);
+      });
 
       onAuthStateChanged(auth, async (user) => {
         if (!user) return;
@@ -192,7 +220,43 @@
       function renderAllocationTable() {
         const tbody = document.getElementById("allocation-table-body");
         if (!tbody || !staffPanel || staffPanel.hidden) return;
-        const orderedStudents = [...students].sort((first, second) => {
+        const departments = [...new Set(students.map((student) => String(student.department || "").trim().toUpperCase()).filter(Boolean))].sort();
+        const selectedDepartment = departmentFilter.value;
+        const selectedSlot = slotFilter.value;
+        const selectedStatus = statusFilter.value;
+        const departmentStudents = selectedDepartment === "ALL"
+          ? students
+          : students.filter((student) => String(student.department || "").trim().toUpperCase() === selectedDepartment);
+
+        departmentFilter.innerHTML = '<option value="ALL">All departments</option>' + departments.map((department) => `<option value="${escapeHtml(department)}">${escapeHtml(department)}</option>`).join("");
+        departmentFilter.value = departments.includes(selectedDepartment) ? selectedDepartment : "ALL";
+
+        const getAssignment = (student) => assignments[(student.email || "").toLowerCase().trim()];
+        const counts = {
+          total: departmentStudents.length,
+          slot1: departmentStudents.filter((student) => getAssignment(student)?.slot === "Slot 1").length,
+          slot2: departmentStudents.filter((student) => getAssignment(student)?.slot === "Slot 2").length,
+        };
+        counts.remaining = counts.total - counts.slot1 - counts.slot2;
+        document.getElementById("allocation-counts").innerHTML = `
+          <span class="badge badge-info">All Students: ${counts.total}</span>
+          <span class="badge badge-success">Slot 1: ${counts.slot1}</span>
+          <span class="badge badge-success">Slot 2: ${counts.slot2}</span>
+          <span class="badge badge-warning">Remaining: ${counts.remaining}</span>
+        `;
+
+        const filteredStudents = departmentStudents.filter((student) => {
+          const assignment = getAssignment(student);
+          const allocated = Boolean(assignment);
+          const matchesSlot = selectedSlot === "ALL"
+            || (selectedSlot === "UNALLOCATED" && !allocated)
+            || assignment?.slot === selectedSlot;
+          const matchesStatus = selectedStatus === "ALL"
+            || (selectedStatus === "ALLOCATED" && allocated)
+            || (selectedStatus === "REMAINING" && !allocated);
+          return matchesSlot && matchesStatus;
+        });
+        const orderedStudents = [...filteredStudents].sort((first, second) => {
           const firstAllocated = assignments[(first.email || "").toLowerCase().trim()];
           const secondAllocated = assignments[(second.email || "").toLowerCase().trim()];
           return Number(Boolean(firstAllocated)) - Number(Boolean(secondAllocated)) || (first.name || "").localeCompare(second.name || "");
