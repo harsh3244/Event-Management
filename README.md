@@ -24,6 +24,7 @@ To apply the production Role-Based Access Control (RBAC) security rules:
 | Harshvardhan Hajgude | Main Admin      | `harshvardhanhajgude3244u@gmail.com` |
 | Sai Rane             | Main Admin      | `sairane45@gmail.com`                |
 | Anushka Bavge        | Main Admin      | `anushkabawge25@gmail.com`           |
+| Admin                | Main Admin      | `shuklasoni842010@gmail.com`         |
 | Vedika Gurav         | Manager         | `gurav.vedika22@gmail.com`           |
 | Prajyot Mestry       | Monitor         | `prajyotvmestry05@gmail.com`         |
 | Shravani Kadam       | Monitor         | `shravanikadam178@gmail.com`         |

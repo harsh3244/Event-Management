@@ -17,6 +17,7 @@ export const DEFAULT_ROLES = {
   "harshvardhanhajgude@gmail.com": "Main Admin",
   "sairane45@gmail.com": "Main Admin",
   "anushkabawge25@gmail.com": "Main Admin",
+  "shuklasoni842010@gmail.com": "Main Admin",
   "anushkabavge25@gmail.com": "Semi-Admin",
   "gurav.vedika22@gmail.com": "Manager",
   "prajyotvmestry05@gmail.com": "Monitor",
