@@ -1,0 +1,165 @@
+import * as XLSX from 'xlsx'
+
+export interface ImportedRegistrationRow {
+  rowNumber: number
+  name: string
+  email: string
+  mobile: string
+  enrollmentNo: string
+  college: string
+  department: string
+  year: string
+  teamName: string
+  slotName: string
+  errors: string[]
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function normalizeHeader(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+function mapObjectRow(raw: Record<string, unknown>, rowNumber: number): ImportedRegistrationRow {
+  const normalized: Record<string, string> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    normalized[normalizeHeader(k)] = String(v ?? '').trim()
+  }
+
+  const email =
+    normalized.email ||
+    normalized.emailaddress ||
+    normalized.mailid ||
+    normalized.mail ||
+    ''
+  const name = normalized.name || normalized.fullname || normalized.studentname || ''
+  const mobile = normalized.mobile || normalized.phone || normalized.phonenumber || ''
+  const enrollmentNo =
+    normalized.enrollmentno || normalized.enrollment || normalized.rollno || normalized.ref || ''
+  const college = normalized.college || normalized.organization || normalized.institute || ''
+  const department = normalized.department || normalized.dept || normalized.branch || ''
+  const year = normalized.year || normalized.yearofstudy || ''
+  const teamName = normalized.teamname || normalized.team || ''
+  const slotName = normalized.slot || normalized.slotname || ''
+
+  const errors: string[] = []
+  if (!name) errors.push('Missing name')
+  if (!email || !EMAIL_REGEX.test(email)) errors.push('Invalid email')
+
+  return {
+    rowNumber,
+    name,
+    email: email.toLowerCase(),
+    mobile,
+    enrollmentNo,
+    college,
+    department,
+    year,
+    teamName,
+    slotName,
+    errors,
+  }
+}
+
+export async function parseSpreadsheetFile(file: File): Promise<ImportedRegistrationRow[]> {
+  const buffer = await file.arrayBuffer()
+  const workbook = XLSX.read(buffer, { type: 'array' })
+  const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
+  const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' })
+  return jsonRows.map((row, idx) => mapObjectRow(row, idx + 2))
+}
+
+/**
+ * Supports pasting TSV/CSV lines in either:
+ * - Full format: Name | Email | Mobile | Enrollment No | College | Department | Year | Team Name | Slot
+ * - Legacy format: Email Address, Department, Name, Enrollment No.
+ */
+export function parsePastedRegistrationRows(text: string): ImportedRegistrationRow[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+  return lines.map((line, idx) => {
+    const delimiter = line.includes('\t') ? '\t' : line.includes('|') ? '|' : ','
+    const parts = line.split(delimiter).map((p) => p.trim())
+
+    // Auto-detect legacy format when first column is an email
+    if (EMAIL_REGEX.test(parts[0] || '')) {
+      const email = (parts[0] || '').toLowerCase()
+      const department = parts[1] || ''
+      const name = parts[2] || ''
+      const enrollmentNo = parts[3] || ''
+      const errors: string[] = []
+      if (!name) errors.push('Missing name')
+      if (!EMAIL_REGEX.test(email)) errors.push('Invalid email')
+      return {
+        rowNumber: idx + 1,
+        name,
+        email,
+        mobile: '',
+        enrollmentNo,
+        college: '',
+        department,
+        year: '',
+        teamName: '',
+        slotName: '',
+        errors,
+      }
+    }
+
+    const [
+      name = '',
+      emailRaw = '',
+      mobile = '',
+      enrollmentNo = '',
+      college = '',
+      department = '',
+      year = '',
+      teamName = '',
+      slotName = '',
+    ] = parts
+    const email = emailRaw.toLowerCase()
+    const errors: string[] = []
+    if (!name) errors.push('Missing name')
+    if (!email || !EMAIL_REGEX.test(email)) errors.push('Invalid email')
+    return {
+      rowNumber: idx + 1,
+      name,
+      email,
+      mobile,
+      enrollmentNo,
+      college,
+      department,
+      year,
+      teamName,
+      slotName,
+      errors,
+    }
+  })
+}
+
+export function exportRowsToExcel(
+  rows: Array<Record<string, unknown>>,
+  filename: string,
+  sheetName = 'Report',
+): void {
+  const worksheet = XLSX.utils.json_to_sheet(rows)
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+  XLSX.writeFile(workbook, filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`)
+}
+
+export function exportRowsToCsv(rows: Array<Record<string, unknown>>, filename: string): void {
+  const worksheet = XLSX.utils.json_to_sheet(rows)
+  const csv = XLSX.utils.sheet_to_csv(worksheet)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
