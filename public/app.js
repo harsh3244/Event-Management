@@ -8,7 +8,7 @@ const fmt = (s,time=false)=>new Date(s.length===16?s+'Z':s).toLocaleString('en-G
   day:'numeric',month:'short',year:'numeric',...(time?{hour:'2-digit',minute:'2-digit'}:{}),
   ...(s.length===16?{timeZone:'UTC'}:{})})
 const timing = s=>fmt(s.start,true)+' – '+(s.start.slice(0,10)===s.end.slice(0,10)?s.end.slice(11):fmt(s.end,true))
-const external = (url,label)=>url?`<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''
+const external = (url,label)=>url?`<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`:''
 const button = (label,action,id='',style='secondary',extra='')=>`<button type="button" class="${style}" data-do="${action}" data-id="${esc(id)}" ${extra}>${label}</button>`
 const primary=(label,action,id)=>button(label,action,id,'primary')
 const opt = (value,text,current)=>`<option value="${esc(value)}" ${value===current?'selected':''}>${esc(text)}</option>`
@@ -23,7 +23,6 @@ const row=(content,controls='')=>`<div class="row item"><div>${content}</div><di
 const remove=(list,id,floor='')=>button('Remove','delete',id,'quiet',`data-list="${list}" data-floor="${floor}"`)
 const find=(items,id)=>items?.find(x=>x.id===id)
 let home,user,e,route,page,manager,desk,help,judge,toastTimer,loadId=0,stream,busy=false
-const sandbox = document.documentElement.hasAttribute('data-sandbox') ? await import('../sandbox.js') : null
 const eventUrl = id=>location.href.split('#')[0]+'#event/'+id
 function toast(message) {
   const t=$('#toast')
@@ -33,7 +32,6 @@ function toast(message) {
   toastTimer=setTimeout(()=>t.classList.remove('show'),4000)
 }
 async function api(path,data) {
-  if (sandbox) return sandbox.request(path,data)
   const res = await fetch('/api/'+path,data ? {
     method:'POST',headers:{'Content-Type':'application/json','X-OpenVenue':'1'},body:JSON.stringify(data)
   }:{})
@@ -51,7 +49,10 @@ function form(title,action,fields,submit='Save',footer='') {
   dialog(title,`<form data-form="${action}">${fields}<div class="error" role="alert"></div><button class="primary">${submit}</button></form>${footer}`)
 }
 function auth(mode='login') {
-  if (sandbox) return dialog('Choose a demo role','<p>All changes disappear when you reload this tab. Use sample information only.</p>'+primary('Organizer','demo')+button('Attendee','guest'))
+  if(home.hosted) {
+    const back=encodeURIComponent('/'+location.hash)
+    return dialog('Sign in to OpenVenue', '<p>Use your ChatGPT account to manage events and passes.</p><a class="authlink primary" target="_top" href="/signin-with-chatgpt?return_to='+back+'">Sign in with ChatGPT</a>')
+  }
   const signup=mode==='signup', recover=mode==='recover'
   const title=signup?'Create account':recover?'Reset password':'Sign in'
   form(title,mode,(signup?input('name','Full name'):'')+input('handle','Username','text','','required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_\\-]+" autocomplete="username"')
@@ -67,10 +68,10 @@ function shell(content) {
   root.innerHTML=`<aside>
     <a href="#" class="brand">${logo}OpenVenue</a>
     <nav>${nav.map(([path,i,title])=>`<a class="${active===path?'selected':''}" href="#${path}">${icon(i)}${title}</a>`).join('')}</nav>
-    <div class="sidebottom"><small>${sandbox?'In-browser demo':home.demo?'Temporary demo':'Open source · MIT'}</small>
+    <div class="sidebottom"><small>${home.demo?'Temporary demo':'Open source · MIT'}</small>
     ${user?`<div class="account"><b class="avatar">${esc(user.name[0].toUpperCase())}</b><div><strong>${esc(user.name)}</strong><small>@${esc(user.handle)}</small></div>${button(icon('exit'),'logout','','quiet','aria-label="Sign out" title="Sign out"')}</div>`:button('Sign in','login')}</div>
     </aside>
-    <main><header><div class="crumb">${e?`<a href="#${active}">${icon('back')} All events</a>`:'Event workspace'} ${home.demo?tag('Demo'):''}</div>
+    <main><header><div class="crumb">${e?`<a href="#${active}">All events</a>`:'Event workspace'} ${home.demo?tag('Demo'):''}</div>
     <div class="actions">${button(icon('refresh'),'refresh','','quiet','aria-label="Refresh" title="Refresh"')}
     ${!user?button('Sign in','login'):button(icon('exit'),'logout','','mobile quiet','aria-label="Sign out"')}
     ${e?button(icon('share')+' Share','share'):primary(icon('plus')+' Create event','create')}</div></header>
@@ -83,21 +84,34 @@ function card(c) {
     <div class="banner">${art(c.type)}<b>${c.type}</b></div>
     <div class="cardbody"><div class="row"><strong class="date">${fmt(c.start)} · ${c.start.slice(11)}</strong>${tag(c.role||c.registration||c.status)}</div>
     <h2>${esc(c.title)}</h2><p>${icon('pin')}${esc(c.venue)}</p>
-    <div class="row foot"><span>${icon('people')}${c.role?c.count+' / '+c.capacity+' confirmed':c.status!=='Open'?c.status:left?left+' spots left':'Waitlist open'}</span>${icon('arrow')}</div></div></a>`
+    <div class="row foot"><span>${icon('people')}${c.role?c.count+' / '+c.capacity+' confirmed':c.status!=='Open'?c.status:left?left+' spots left':'Waitlist open'}</span></div></div></a>`
 }
 function list() {
   const manage=route==='manage', passes=route==='passes'
   const events=home.events.filter(c=>manage?c.role:passes?c.registration:c.status!=='Draft')
+  if (!passes && !events.length && (user || !manage) && !home.demo) {
+    const drafts=home.events.filter(c=>c.role && c.status==='Draft')
+    const options=[
+      ['Hackathon','Create teams, collect projects and score submissions.'],
+      ['Workshop','Schedule sessions and let attendees reserve seats.'],
+      ['Event','Manage registration, venue maps and check-in.']
+    ]
+    return shell(`<div class="welcome"><h1>Plan your next event</h1><p>Choose a format to start a private draft. Invite your team when you’re ready.</p></div>
+      <div class="cards templates">${options.map(([type,note])=>`<button type="button" data-do="create" data-id="${type}" class="card template">
+        <span class="banner">${art(type)}</span><span class="cardbody"><span class="row"><strong>${type==='Event'?'General event':type}</strong>${icon('plus')}</span>
+        <span class="caption">${note}</span></span></button>`).join('')}</div>
+      ${drafts.length?`<h2 class="drafts">Continue planning</h2><div class="cards">${drafts.map(card).join('')}</div>`:''}`)
+  }
   const title=manage?'My events':passes?'My passes':'Discover events'
   const intro=manage?'Plan and run the events you organize.':passes?'Your registrations, reservations and check-in passes.':'Explore upcoming hackathons, workshops and community events.'
   shell(`<h1>${title}</h1><p>${intro}</p>
-    ${!user && home.demo?`<div class="demo row">${sandbox?'Practice here with fictional data. Reload to reset.':'Explore with sample data. Changes last until the demo stops.'} ${button('Try organizer view '+icon('arrow'),'demo')}</div>`:''}
+    ${!user && home.demo?`<div class="demo row">${'Explore with sample data. Changes last until the demo stops.'} ${button('Try organizer view '+icon('arrow'),'demo')}</div>`:''}
     ${!user && (manage||passes)?block('Your workspace',primary('Sign in','login')+button('Create account','signup')):
     `<div class="filters"><div class="actions">${['All','Hackathon','Workshop','Event'].map((t,i)=>button(i?t+'s':'All events','filter',t,i?'chip':'chip active')).join('')}</div>
     <label class="search">${icon('search')}<input type="search" id="search" placeholder="Search events or places" aria-label="Search events"></label></div>
     <div class="cards">${events.map(card).join('')}</div>
     <div id="noResults" ${events.length?'hidden':''}>${block(events.length?'No matching events':passes?'No passes yet':manage?'Organize your first event':'No public events yet',
-      events.length?'Try another search or category.':passes?'<a class="link" href="#">Browse events →</a>':`<p>Create a draft, invite your team and open registration when you’re ready.</p>${primary('Create event','create')}`)}</div>`}`)
+      events.length?'Try another search or category.':passes?'<a class="link" href="#">Browse events</a>':`<p>Create a draft, invite your team and open registration when you’re ready.</p>${primary('Create event','create')}`)}</div>`}`)
 }
 function filter() {
   const type=$('.chip.active').dataset.id
@@ -143,7 +157,7 @@ function overview() {
     '<p>You are on the waitlist. Refresh to see if a seat has opened.</p>',
     e.me.checked?button('Certificate','certificate'):e.status!=='Finished'?button('Cancel registration','cancel'):''):''
   return stats+pass+`<div class="columns"><div>${block('About the event',`<p class="prose">${esc(e.description||'Details coming soon.')}</p><small>Organized by ${esc(e.organizer)}</small>`)}
-    ${block('Schedule',e.sessions.slice(0,3).map(s=>row(`<strong>${esc(s.title)}</strong><small>${timing(s)} · ${esc(s.room)}</small>`)).join('')||empty('No sessions yet.'),`<a class="link" href="#event/${e.id}/schedule">See all →</a>`)}</div>
+    ${block('Schedule',e.sessions.slice(0,3).map(s=>row(`<strong>${esc(s.title)}</strong><small>${timing(s)} · ${esc(s.room)}</small>`)).join('')||empty('No sessions yet.'),`<a class="link" href="#event/${e.id}/schedule">See all</a>`)}</div>
     <div>${block('Announcements',e.notices.map(n=>row(`<small>${esc(n.by)} · ${fmt(n.at,true)}</small><p class="prose">${esc(n.text)}</p>${external(n.url,'Open link')}`,manager?remove('notices',n.id):'')).join('')||empty('Updates will appear here.'),manager?button('Post update','notice'):'')}
     ${e.me?.checked?block('How was your experience?',button(e.review?'Edit feedback':'Leave feedback','feedback')):''}</div></div>`
 }
@@ -160,7 +174,7 @@ function venue() {
     (manager?'<p>Upload a floor plan, then click or tap the image to mark a location.</p>':''),
     manager?primary('Add floor','floor'):'')+
     (e.floors.map(f=>block(esc(f.name),`<div class="floor">
-    <img src="${sandbox?sandbox.image(f.image):'/images/'+f.image}" alt="${esc(f.name)}" ${manager?`data-do="pin" data-id="${f.id}"`:''}>
+    <img src="${'/images/'+(home.hosted?e.id+'/':'')+f.image}" alt="${esc(f.name)}" ${manager?`data-do="pin" data-id="${f.id}"`:''}>
     ${f.pins.map((p,i)=>`<button class="pin" style="left:${p.x}%;top:${p.y}%" data-do="marker" data-id="${p.id}" title="${esc(p.name)}">${i+1}</button>`).join('')}</div>
     ${f.pins.map((p,i)=>row(`<strong>${i+1}. ${esc(p.name)}</strong><p>${esc(p.note)}</p>`,manager?remove('pins',p.id,f.id):'')).join('')}`,manager?remove('floors',f.id):'')).join('')||empty('No floor plans yet.'))
 }
@@ -177,7 +191,7 @@ function guests(search) {
     (a.status==='Confirmed' && !['Draft','Finished'].includes(e.status)?(a.checked?button('Undo check-in','undo',a.id):primary('Check in','checkin',a.id)):''))).join('')||empty('No attendees found.')
 }
 function staff() {
-  const owner=e.role==='Owner' && !sandbox
+  const owner=e.role==='Owner'
   const people=block('Organizing team',e.staff.map(s=>row(`<strong>${esc(s.name)}</strong> ${tag(s.role)}<small>@${esc(s.handle)}</small>`,
     owner && s.role!=='Owner'?button('Remove','removeStaff',s.id,'quiet'):'')).join('')+
     (e.invites||[]).map(i=>row('Invite · '+esc(i.role)+'<small>Expires '+fmt(new Date(i.expires).toISOString(),true)+'</small>',
@@ -215,8 +229,8 @@ function hackathon() {
   return info+mine+scores+entries
 }
 
-function editor(edit) {
-  const v=edit?e:{timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,capacity:100,teamSize:4,type:'Hackathon'}
+function editor(edit,kind='Hackathon') {
+  const v=edit?e:{timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,capacity:100,teamSize:4,type:kind}
   form(edit?'Edit event':'Create event',edit?'edit':'create',
     input('title','Event name','text',v.title,'required maxlength="90"')+
     (edit?'':select('type','Event type',['Hackathon','Workshop','Event'],v.type))+
@@ -278,11 +292,13 @@ async function command(btn,ev) {
       return filter()
     case 'close': return modal.close()
     case 'login': case 'signup': case 'recover': return auth(action)
-    case 'guest': case 'demo': case 'logout': return submit({action})
-    case 'create': return user?editor(false):auth()
+    case 'demo': case 'logout':
+      if (home.hosted) return dialog('Sign out', '<a class="authlink primary" href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out of OpenVenue</a>')
+      return submit({action})
+    case 'create': return user?editor(false,id||"Hackathon"):auth()
     case 'edit': return editor(true)
     case 'copy': return copy(id)
-    case 'share': return sandbox?toast('Sharing requires the full server edition.'):e.status==='Draft'?toast('Publish the event before sharing.'):copy(eventUrl(e.id))
+    case 'share': return e.status==='Draft'?toast('Publish the event before sharing.'):copy(eventUrl(e.id))
     case 'csv': return exportCSV()
     case 'scan': return scan()
     case 'print': return window.print()
