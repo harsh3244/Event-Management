@@ -2,15 +2,15 @@
 
 Free, MIT-licensed software for running college workshops, hackathons and community events. One installation can host many independent events. The browser client uses plain JavaScript and CSS. A Node.js server provides accounts, permissions and persistent SQLite storage. No npm packages, Firebase keys, map service or paid APIs are required.
 
-## Run it
+## Open the live app
 
-Use Node.js 24 or later. From the project directory run one of these commands.
+[OpenVenue](https://openvenue-events.metricduck256.chatgpt.site/) runs the full application with ChatGPT sign-in, server-side permissions, a D1 database and R2 floor plans. The hosting access policy determines who can enter the site. Opening registration in an event does not change that policy. The GitHub Pages entry point forwards visitors to the hosted app. Change that destination when forking.
 
-```sh
-npm run demo
-```
+The hosted backend is in `hosted/`. It shares the browser client and event rules with the standalone server. Run `cd hosted && node build.mjs` to bundle it. The hosting gateway must authenticate visitors and replace identity headers. Never expose the Worker directly to untrusted identity headers. Apply the included schema migration, configure DB and BUCKET, and provision a separate site identity for a new deployment. The hosted edition limits each serialized event record to 1.9 MB, excluding maps. The local test adapter is excluded from the deployment.
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000). Choose **Try organizer view** to manage sample events. Sign out and create a sample attendee account to register. The demo binds to loopback, has a public organizer shortcut and uses temporary storage. Stop it with Ctrl+C.
+## Run your own server
+
+Use Node.js 24 or later. From the project directory run the following command.
 
 ```sh
 npm start
@@ -22,9 +22,8 @@ This starts the persistent edition. Create your account, save the one-time recov
 | --- | --- | --- |
 | Server | `npm start` | Shared SQLite database in `data/openvenue.sqlite` |
 | Local demo | `npm run demo` | Sample records in server memory until shutdown |
-| GitHub Pages | Root `index.html` served over HTTP | Sample roles in one browser tab. Reload resets all changes. No real accounts, staff invites or sharing. |
 
-The Pages workflow serves a practice environment. Use fictional data there. Opening HTML directly from disk can block ES modules. The server delivers `public/index.html` and only the client files it needs.
+Open [127.0.0.1:3000](http://127.0.0.1:3000). The self-hosted server uses separate local accounts and its own database. The optional local demo uses fictional events. Start it only for practice with `npm run demo`. Neither edition imports the old browser sandbox.
 
 ## Run an event
 
@@ -88,6 +87,6 @@ This version targets small, single-server deployments. Each event is stored as o
 npm test
 ```
 
-The test suite exercises role boundaries, one-time invites, roster claims, capacity races, reservation conflicts, judging, recovery, persistence, map upload, frontend routes and sandbox rendering. Before launch, also test a real phone camera, PDF printing, floor markers, accessibility and the network at the venue.
+The test suite exercises role boundaries, one-time invites, roster claims, capacity races, reservation conflicts, judging, recovery, persistence, map upload, frontend routes and hosted request handling. Before launch, also test a real phone camera, PDF printing, floor markers, accessibility and the network at the venue.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).

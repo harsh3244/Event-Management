@@ -1,4 +1,4 @@
-// The same domain rules run in the server and in the disposable Pages sandbox.
+// Shared validation, authorization and event state transitions.
 export function key(size=12) {
   const bytes=crypto.getRandomValues(new Uint8Array(size))
   return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')

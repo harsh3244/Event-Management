@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="en" data-sandbox><head>
+<html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#15223d">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>OpenVenue</title>
-<link rel="stylesheet" href="./public/app.css">
-<script type="module" src="./public/app.js"></script>
 </head><body>
-<div id="root"><main>Loading the OpenVenue sandbox…</main></div>
-<dialog id="dialog"></dialog>
-<div role="status" id="toast"></div>
+<p>Opening <a href="https://openvenue-events.metricduck256.chatgpt.site/" id="app">OpenVenue</a>…</p>
+<script>
+  const app = document.getElementById('app')
+  if (/^#(manage|passes|event\/[\w-]{16}(\/[a-z]+)?)$/.test(location.hash)) app.hash = location.hash
+  location.replace(app.href)
+</script>
 </body></html>

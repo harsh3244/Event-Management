@@ -1,10 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { request } from '../sandbox.js'
+import { seed } from '../seed.js'
+import { summary, view, act } from '../events.js'
+
+const events = new Map()
+let owner,user
+seed(u=>{owner=u},e=>events.set(e.id,e))
+function request(path,b) {
+  if (path==='home') return {user,events:[...events.values()].map(e=>summary(e,user?.id))}
+  if (path==='auth') {
+    user=b.action==='demo'?owner:{id:'attendee',name:'Guest',handle:'guest'}
+    return user
+  }
+  const e=events.get(path.split('/')[1])
+  if (b) act(e,user,b)
+  return view(e,user?.id)
+}
+globalThis.fetch=async path=>Response.json(request(path.slice(5)))
 
 // Render the actual modules against the in-memory adapter with a minimal DOM.
 // These are template and routing smoke tests, not pixel or browser tests.
-test('Pages sandbox renders discovery, organizer panels and attendee pass without a backend',async()=>{
+test('client renders discovery, organizer panels and attendee pass via API responses',async()=>{
   const root={innerHTML:''}
   const modal={close(){},open:false}
   const callbacks={}
