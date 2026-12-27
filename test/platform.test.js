@@ -220,3 +220,21 @@ test('imported rosters preserve slot assignments across one-time claims and hide
   assert.throws(()=>manage('removeImport',{id:guest.id}))
   assert.equal(view(e,guest.id).me.reference,'E-042')
 })
+
+test('self-hosted device codes are scoped to active sessions, replaceable and single-use',async t=>{
+  const client=await start(t)
+  const laptop=client(),phone=client()
+  const issue={action:'deviceCode'}
+  await phone('/api/auth',issue,401)
+  const account=await laptop.signup('participant')
+  const old=await laptop('/api/auth',issue)
+  const current=await laptop('/api/auth',issue)
+  await phone('/api/auth',{action:'device',code:old.code},401)
+  const login=await phone('/api/auth',{action:'device',code:current.code})
+  assert.equal(login.id,account.id)
+  await client()('/api/auth',{action:'device',code:current.code},401)
+  const pending=await laptop('/api/auth',issue)
+  await laptop('/api/auth',{action:'logout'})
+  await client()('/api/auth',{action:'device',code:pending.code},401)
+  assert.equal((await phone('/api/home')).user.id,account.id)
+})

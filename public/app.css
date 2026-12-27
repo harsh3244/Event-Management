@@ -157,3 +157,70 @@ video{width:100%}
 .authlink{display:inline-flex;justify-content:center;border-radius:10px;padding:12px 16px;margin:8px 0}
 select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath fill='none' stroke='%2366687c' stroke-width='2' d='M1 1l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:38px}
 @media(max-width:960px){.templates{grid-template-columns:1fr}.template{display:grid;grid-template-columns:33% 1fr}.template .banner{aspect-ratio:auto}.template .cardbody{padding:14px}.template .row{font-size:18px}.caption{font-size:14px;margin-top:6px}}
+
+/* Attendee workspace */
+.hero{display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;border-radius:24px;background:linear-gradient(110deg,#291d62,#5031be 73%,#6b4ee6);color:white;padding:42px clamp(22px,4vw,58px);min-height:250px}
+.hero h1{font-size:clamp(29px,3.3vw,52px);letter-spacing:-1.9px}
+.hero p{color:#f4f0ff;margin:10px 0 26px}
+.hero .actions{gap:22px;font-size:15px;font-weight:600}
+.hero button{background:#ceff80;color:#24203b;padding:13px 20px;border:0}
+.hero button:hover{background:#e3ffb5}
+.hero>div{max-width:65%}
+.tickets{position:absolute;right:1.5%;width:35%;z-index:-1}
+.catalog,.next{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.catalog{margin:32px 0 18px}
+.catalog h2{font-size:26px;letter-spacing:-.9px}
+.catalog .search{width:min(100%,320px)}
+.catalog+.filters{margin:0 0 20px}
+.availability{display:flex;align-items:center;gap:8px;font-weight:500;color:#51516a;cursor:pointer}
+.availability input{width:17px;height:17px;accent-color:var(--violet)}
+.blank{text-align:center;padding:30px}
+.blank svg{color:var(--violet);width:32px;height:32px}
+.blank p{margin:6px auto 12px;max-width:520px;font-size:15px}
+.hostline{font-size:14px;color:var(--muted);text-align:center}
+.next{padding:16px 20px;color:#45338e;background:var(--soft);border-radius:16px;margin:20px 0}
+.next span{flex:1;font-weight:600}
+.next small{font-weight:400}
+.wallet{margin-top:28px}
+.walletcard{border-left:5px solid var(--violet)}
+.walletcard .actions{gap:16px}
+.walletcard p{margin:8px 0 20px}
+.account{justify-content:flex-start;text-align:left;line-height:1.6;padding:12px 8px;width:100%}
+.account span{min-width:0}
+.signin,.ticketprint{text-align:center;padding:10px}
+.signin .authlink{display:block;margin:10px 0;width:100%}
+.ticketprint{border:2px dashed #ada4de;border-radius:15px;margin:0 0 18px;padding:20px}
+.ticketprint .qr{display:block;margin:auto;width:min(100%,260px)}
+.ticketprint code{letter-spacing:1px}
+#dialog:has(.ticketprint)>button{width:100%}
+@media(max-width:800px){
+  .hero{padding:28px 20px;min-height:215px}
+  .hero h1{font-size:30px;letter-spacing:-1px}
+  .hero p{font-size:15px;max-width:72%;margin-bottom:18px}
+  .hero>div{max-width:100%}
+  .hero .actions{gap:14px;font-size:14px}
+  .hero button{padding:12px 14px}
+  .tickets{right:-5%;top:32%;width:37%}
+  .catalog{margin-top:24px}
+  .catalog .search{width:100%}
+  .catalog h2{font-size:23px}
+  nav{gap:0;padding-inline:5px}
+  nav a{white-space:nowrap;font-size:12px}
+  .blank{padding:20px 12px}
+  .walletcard .actions{gap:12px}
+  .next strong{font-size:13px}
+  .next{padding:14px;gap:8px}
+  header .crumb a{font-size:13px}
+}
+@media(max-width:470px){
+  .hero h1{max-width:75%}
+  .hero .tickets{top:22%;width:42%;right:-8%}
+  .hero p{max-width:76%}
+  .hero .actions{flex-wrap:wrap}
+  .hero .actions a{font-size:13px}
+  .catalog+.filters .chip{padding:8px 10px}
+}
+@media print{
+  dialog:has(.ticketprint){display:block;margin:auto}
+  .ticketprint{break-inside:avoid}
+}

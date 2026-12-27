@@ -40,6 +40,10 @@ test('client renders discovery, organizer panels and attendee pass via API respo
     return root.innerHTML
   }
   assert.match(await open(''),/Circuit Breakers/)
+  assert.doesNotMatch(await open(''),/Create event|Plan your next event/)
+  assert.match(await open('passes'),/Open with pass code/)
+  assert.match(await open('agenda'),/Sign in to find your schedule/)
+  assert.match(await open('manage'),/Organizer workspace/)
   const {id}=request('home').events[0]
   request('auth',{action:'demo'})
   for (const [tab,title] of Object.entries({overview:'Open tasks',schedule:'Add session',map:'Add floor',
@@ -51,6 +55,8 @@ test('client renders discovery, organizer panels and attendee pass via API respo
   request('events/'+id,{action:'register',contact:'sample@example.org'})
   const html=await open('event/'+id)
   assert.match(html,/Your event pass/)
+  assert.match(await open('passes'),/Show QR pass/)
+  assert.match(await open('agenda'),/Your itinerary/)
   assert.match(html,/&lt;img/)
   assert.doesNotMatch(html,/Guest list|Open tasks|<img src=x/)
   assert.match(await open('event/'+id+'/projects'),/Create team/)

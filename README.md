@@ -8,6 +8,15 @@ Free, MIT-licensed software for running college workshops, hackathons and commun
 
 The hosted backend is in `hosted/`. It shares the browser client and event rules with the standalone server. Run `cd hosted && node build.mjs` to bundle it. The hosting gateway must authenticate visitors and replace identity headers. Never expose the Worker directly to untrusted identity headers. Apply the included schema migration, configure DB and BUCKET, and provision a separate site identity for a new deployment. The hosted edition limits each serialized event record to 1.9 MB, excluding maps. The local test adapter is excluded from the deployment.
 
+## Attend an event
+
+Open [Discover](https://openvenue-events.metricduck256.chatgpt.site/#attend) to browse published events without an account. Search by venue, host or title, filter by type and registration status, or enter the 16-character event code from **Share**. The event code is public and can also be pasted as a full event link.
+
+1. Open an event. Select **Register free** or **Join waitlist**, then sign in. On the hosted edition, choose **Continue with ChatGPT**. The site remembers the pending registration in this tab for ten minutes. Review your pass name, contact email and optional organization before confirming. Imported guests use **Claim existing pass** with a private claim code instead.
+2. Open **My passes** for the current waitlist position, attendance status, venue map, help desk and QR pass. A confirmed pass can be printed or saved as PDF. A person with both the public event code and private pass code can open the QR without signing in. Keep the pass code private. It does not grant account access, display contact details or allow edits. Cancelled and waitlisted passes cannot be used for entry.
+3. Reserve sessions from the event schedule. Open **My schedule** to see confirmed events and booked sessions, and use **Calendar** to download an individual ICS file. This is a snapshot. Download it again if times change.
+4. To host events, select **Organize**. The attendee and organizer views share a sign-in. The server checks staff privileges for each event independently.
+
 ## Run your own server
 
 Use Node.js 24 or later. From the project directory run the following command.
@@ -16,7 +25,7 @@ Use Node.js 24 or later. From the project directory run the following command.
 npm start
 ```
 
-This starts the persistent edition. Create your account, save the one-time recovery key privately and select **Create event**. There is no default admin password. Event creation is open to registered accounts unless you set `ORGANIZER_CODE`. Anyone can browse published events. Each account has a separate role per event. Use another browser profile to test a second account.
+This starts the persistent edition. Create your account, save the one-time recovery key privately and select **Organize → Create event**. There is no default admin password. Event creation is open to registered accounts unless you set `ORGANIZER_CODE`. Anyone can browse published events. Each account has a separate role per event. Use another browser profile to test a second account.
 
 | Mode | Entry point | Data |
 | --- | --- | --- |
@@ -24,6 +33,10 @@ This starts the persistent edition. Create your account, save the one-time recov
 | Local demo | `npm run demo` | Sample records in server memory until shutdown |
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000). The self-hosted server uses separate local accounts and its own database. The optional local demo uses fictional events. Start it only for practice with `npm run demo`. Neither edition imports the old browser sandbox.
+
+### Self-hosted sign-in
+
+Use your username and password or generate a single-use device code from **My account** on a signed-in device. Select **Use device code** on the second device. A code expires in five minutes and is invalidated by replacement, sign-out on its source device or account recovery. Never send it to another person. This device sign-in option applies to the Node server. Hosted sign-in is managed by ChatGPT.
 
 ## Run an event
 

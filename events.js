@@ -82,8 +82,23 @@ function promote(e) {
 
 export function summary(e, uid) {
   const {id,title,type,status,venue,start,end,timezone,organizer,capacity,version} = e
+  const mine=uid && find(e.attendees,uid)
+  const personal=mine ? {
+    registration:mine.status,checked:!!mine.checked,
+    position:mine.status==='Waitlisted'?e.attendees.filter(a=>a.status==='Waitlisted').indexOf(mine)+1:undefined,
+    reservations:e.sessions.filter(s=>s.bookings.includes(uid)).map(({id,title,room,start,end})=>({id,title,room,start,end}))
+  } : {}
   return {id,title,type,status,venue,start,end,timezone,organizer,capacity,version,
-    count:confirmed(e).length, role:find(e.staff,uid)?.role, registration:find(e.attendees,uid)?.status}
+    count:confirmed(e).length, role:find(e.staff,uid)?.role, ...personal}
+}
+
+// A gate pass is a bearer ticket. Return no identity or account details.
+export function gatePass(e, code) {
+  const ticket = typeof code==='string' && /^[A-Za-z0-9_-]{16}$/.test(code) &&
+    e.attendees.find(a=>a.status==='Confirmed' && a.code===code)
+  check(ticket && e.status!=='Draft','No confirmed pass matches those codes.',404)
+  const {title,venue,timezone,start,end}=e
+  return {title,venue,timezone,start,end,me:{code,status:'Confirmed',checked:!!ticket.checked}}
 }
 
 function ranking(e) {
@@ -320,7 +335,7 @@ export function act(e,user,b,images) {
       check(!me && !role,'Already registered or on staff.')
       const contact = field(b.contact,'email',180)
       check(!e.attendees.some(a=>a.contact.toLowerCase()===contact.toLowerCase()),'Registration unavailable. If you already have a pass, use its claim code.')
-      e.attendees.push({...user,code:key(),contact,
+      e.attendees.push({...user,name:field(b.name??user.name,'name on pass',80),code:key(),contact,
         organization:field(b.organization,'organisation',120,true),at:stamp(),checked:null,
         status:confirmed(e).length<e.capacity ? 'Confirmed' : 'Waitlisted'})
       check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.attendees.at(-1).contact),'Enter a valid email.')

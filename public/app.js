@@ -48,49 +48,173 @@ modal.onclose=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null}
 function form(title,action,fields,submit='Save',footer='') {
   dialog(title,`<form data-form="${action}">${fields}<div class="error" role="alert"></div><button class="primary">${submit}</button></form>${footer}`)
 }
+function signInOptions() {
+  return primary('Sign in','login')+(home.hosted?'':button('Create account','signup'))
+}
+function signInPath() {
+  const path='/'+location.hash
+  return '/signin-with-chatgpt?return_to='+encodeURIComponent(path)
+}
+function account() {
+  if(!user) return auth()
+  dialog('My account',`<h3>${esc(user.name)}</h3><p>@${esc(user.handle)}</p>
+    <p>${home.hosted?'Signed in with ChatGPT. Use this same account on your phone to open your passes.':'Sign in on a second device with a one-time code from this session.'}</p>
+    <div class="actions">${home.hosted?'':button('Get device code','deviceCode')}${button('Sign out','logout')}</div>`)
+}
 function auth(mode='login') {
   if(home.hosted) {
-    const back=encodeURIComponent('/'+location.hash)
-    return dialog('Sign in to OpenVenue', '<p>Use your ChatGPT account to manage events and passes.</p><a class="authlink primary" target="_top" href="/signin-with-chatgpt?return_to='+back+'">Sign in with ChatGPT</a>')
+    const reason=route==='manage'?'Create and manage your events.':route==='invite'?'Accept your team invitation.':e?'Continue with '+esc(e.title)+'.':'Access your registrations and saved schedule.'
+    return dialog('Sign in to OpenVenue',`<div class="signin">${logo}<h3>${reason}</h3>
+      <p>Use the same account on every device to keep your tickets together.</p>
+      <a class="authlink primary" target="_top" href="${esc(signInPath())}">Continue with ChatGPT</a>
+      ${button('Open with pass code','gatePass',e?.id||'')}
+      <a href="#" class="authlink" data-do="browse">Browse as a guest</a></div>`)
   }
-  const signup=mode==='signup', recover=mode==='recover'
+  if(mode==='device') return form('Sign in with a device code','device',
+    '<p>On a device already signed in, open My account and select Get device code.</p>'+
+    input('code','One-time device code','text','','required autocomplete="one-time-code" maxlength="24"'),'Sign in',button('Use password','login','','quiet'))
+  const signup=mode==='signup',recover=mode==='recover'
   const title=signup?'Create account':recover?'Reset password':'Sign in'
-  form(title,mode,(signup?input('name','Full name'):'')+input('handle','Username','text','','required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_\\-]+" autocomplete="username"')
-    +(recover?input('recovery','Recovery key'):'')+input('password',recover?'New password':'Password · minimum 10 characters','password','','required minlength="10" maxlength="200"'),title,
-    `<div class="actions">${signup||recover?button('Back to sign in','login','','quiet'):button('Create account','signup','','quiet')+button('Forgot password?','recover','','quiet')}</div>`)
+  form(title,mode,(signup?input('name','Full name','text','','required autocomplete="name"'):'')+
+    input('handle','Username','text','','required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_\\-]+" autocomplete="username"')+
+    (recover?input('recovery','Recovery key'):'')+
+    input('password',recover?'New password':'Password · minimum 10 characters','password','',`required minlength="10" maxlength="200" autocomplete="${signup||recover?'new':'current'}-password"`)+
+    button('Show password','reveal','','quiet'),title,
+    `<div class="actions">${signup||recover?button('Back to sign in','login','','quiet'):button('Create account','signup','','quiet')+button('Use device code','device','','quiet')+button('Forgot password?','recover','','quiet')}</div>`)
 }
 function credentials(recovery) {
-  dialog('Save your recovery key',`<p>Keep this private. You will need it if you forget your password. It is shown only once.</p><code>${recovery}</code><div class="actions">${button('Copy key','copy',recovery)}${primary('Continue','close')}</div>`)
+  dialog('Save your recovery key',`<p>Keep this private. You will need it if you forget your password. It is shown only once.</p><code>${recovery}</code><div class="actions">${button('Copy key','copy',recovery)}${primary('Continue','resume')}</div>`)
 }
 function shell(content) {
-  const nav=[['','compass','Discover'],['manage','calendar','My events'],['passes','ticket','My passes']]
+  const nav=[['','compass','Discover'],['passes','ticket','My passes'],['agenda','calendar','My schedule'],['manage','grid','Organize']]
   const active=e ? (e.role?'manage':e.me?'passes':'') : route
+  const host=active==='manage'
   root.innerHTML=`<aside>
     <a href="#" class="brand">${logo}OpenVenue</a>
-    <nav>${nav.map(([path,i,title])=>`<a class="${active===path?'selected':''}" href="#${path}">${icon(i)}${title}</a>`).join('')}</nav>
+    <nav>${nav.map(([path,i,title])=>`<a class="${active===path?'selected':''}" href="#${path}" ${active===path?'aria-current="page"':''}>${icon(i)}${title}</a>`).join('')}</nav>
     <div class="sidebottom"><small>${home.demo?'Temporary demo':'Open source · MIT'}</small>
-    ${user?`<div class="account"><b class="avatar">${esc(user.name[0].toUpperCase())}</b><div><strong>${esc(user.name)}</strong><small>@${esc(user.handle)}</small></div>${button(icon('exit'),'logout','','quiet','aria-label="Sign out" title="Sign out"')}</div>`:button('Sign in','login')}</div>
+    ${user?`<button class="account" data-do="account" aria-label="My account"><b class="avatar">${esc(user.name[0].toUpperCase())}</b><span><strong>${esc(user.name)}</strong><small>My account</small></span></button>`:''}</div>
     </aside>
-    <main><header><div class="crumb">${e?`<a href="#${active}">All events</a>`:'Event workspace'} ${home.demo?tag('Demo'):''}</div>
+    <main><header><div class="crumb">${e?`<a href="#${active}">${host?'Organizer dashboard':e.me?'My passes':'All events'}</a>`:host?'Organizer workspace':'Attendee portal'} ${home.demo?tag('Demo'):''}</div>
     <div class="actions">${button(icon('refresh'),'refresh','','quiet','aria-label="Refresh" title="Refresh"')}
-    ${!user?button('Sign in','login'):button(icon('exit'),'logout','','mobile quiet','aria-label="Sign out"')}
-    ${e?button(icon('share')+' Share','share'):primary(icon('plus')+' Create event','create')}</div></header>
+    ${e?button(icon('share')+' Share','share'):host&&user?primary(icon('plus')+' Create event','create'):''}
+    ${!user?primary('Sign in','login'):button(esc(user.name[0].toUpperCase()),'account','','mobile avatar','aria-label="My account"')}</div></header>
     ${content}</main>`
-  document.title=(e?e.title:'Events')+' · OpenVenue'
+  document.title=(e?e.title:nav.find(n=>n[0]===route)?.[2]||'Events')+' · OpenVenue'
 }
+function ticketArt() {
+  return `<svg viewBox="0 0 340 208" class="tickets" aria-hidden="true">
+    <g fill="none" stroke="#a49bef" opacity=".5">${Array.from({length:10},(_,i)=>`<ellipse cx="174" cy="110" rx="${143+i*7}" ry="${58+i*4}" transform="rotate(-23 174 110)"/>`).join('')}</g>
+    <g transform="translate(44 38) rotate(12 120 60)"><rect width="218" height="113" rx="14" fill="#ff9978"/><path d="M17 26h130M17 40h95" stroke="#642d48" stroke-width="6"/></g>
+    <g transform="translate(68 57) rotate(-12 110 54)"><path d="M14 0h192q14 0 14 14v30a12 12 0 0 0 0 24v30q0 14-14 14H14Q0 112 0 98V68a12 12 0 0 0 0-24V14Q0 0 14 0Z" fill="#ceff80"/>
+    <path d="M161 1v110" stroke="#344432" stroke-width="2" stroke-dasharray="5 5"/>
+    <g fill="#25214a"><path d="M45 13l7 16 17-6-8 16 15 10-18 3 2 18-15-10-14 10 2-18-18-3 15-10-8-16 17 6z"/>
+    <rect x="20" y="81" width="118" height="6" rx="3"/><rect x="20" y="93" width="80" height="4" rx="2"/>
+    ${Array.from({length:11},(_,i)=>`<rect x="178" y="${14+8*i}" width="28" height="${i%3+2}"/>`).join('')}</g></g>
+    <path fill="#fff5bb" d="M298 18q0 21 20 21-20 0-20 21 0-21-20-21 20 0 20-21M26 140q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14"/>
+  </svg>`
+}
+function discover() {
+  const events=home.events.filter(c=>c.status!=='Draft').sort((a,b)=>Number(a.status==='Finished')-Number(b.status==='Finished'))
+  const next=events.find(c=>c.registration==='Confirmed' && c.status!=='Finished')
+  shell(`<div class="hero"><div><h1>Find your next event</h1>
+    <p>Explore workshops, hackathons and campus events.</p>
+    <div class="actions">${button('Enter event code','joinEvent')}<a href="#passes">My passes</a></div></div>${ticketArt()}</div>
+    ${next?`<a class="next" href="#event/${next.id}">${icon('ticket')}<span>Up next · ${esc(next.title)}<small>${timing(next)} · ${esc(next.venue)}</small></span><strong>View pass</strong></a>`:''}
+    ${home.demo&&!user?button('Try organizer view','demo'):''}<div class="catalog"><h2>Browse events</h2><label class="search">${icon('search')}<input type="search" id="search" placeholder="Search by event, venue or host" aria-label="Search events"></label></div>
+    <div class="filters"><div class="actions">${['All','Hackathon','Workshop','Event'].map((t,i)=>button(['All','Hackathons','Workshops','General'][i],'filter',t,i?'chip':'chip active')).join('')}</div>
+    <label class="availability"><input type="checkbox" id="openOnly"> Open for registration</label></div>
+    <div class="cards">${events.map(card).join('')}</div>
+    <section class="box blank" id="noResults" ${events.length?'hidden':''}>${icon('calendar')}<h3>${events.length?'No matching events':'No published events yet'}</h3>
+    <p>${events.length?'Try another search or category.':'Have an invitation? Enter the event code or paste the link from your organizer.'}</p>
+    ${events.length?button('Clear filters','reset'):button('Find my pass','gatePass')}</section>
+    <div class="hostline">Hosting an event? <a class="link" href="#manage">Open organizer workspace</a></div>`)
+}
+function wallet(agenda) {
+  const mine=home.events.filter(c=>c.registration)
+  const heading=agenda?'My schedule':'My passes'
+  const intro=agenda?'Your confirmed events and reserved sessions. Times are shown in the event’s local time zone.':'View your QR codes, waitlist positions and attendance.'
+  const wrap=body=>shell(`<h1>${heading}</h1><p>${intro}</p><div class="wallet">${body}</div>`)
+  if(!user) return wrap(block('Sign in to find your '+(agenda?'schedule':'passes'),'<p>Use the account you registered with.</p><div class="actions">'+signInOptions()+'</div>')+
+    (agenda?'':block('Already have a pass code?', '<p>Open your QR at the gate with your event code and private pass code.</p>'+button('Open with pass code','gatePass'))))
+  const emptyState=block(agenda?'No confirmed plans yet':'No passes yet',`<p>Register for an event or claim a pass from your organizer.</p><div class="actions"><a href="#" class="link">Discover events</a>${button('Enter event code','joinEvent')}${button('Find my pass','gatePass')}</div>`)
+  if(!mine.length) return wrap(emptyState)
+  if(agenda) {
+    const items=mine.filter(c=>c.registration==='Confirmed').flatMap(c=>[
+      {...c,event:c.id,room:c.venue},...(c.reservations||[]).map(s=>({...s,event:c.id,parent:c.title,timezone:c.timezone}))
+    ]).sort((a,b)=>a.start.localeCompare(b.start))
+    return wrap(items.length?block('Your itinerary',items.map(s=>row(`<b class="date">${timing(s)} · ${esc(s.timezone)}</b>
+      <h3>${esc(s.title)}</h3><small>${esc(s.parent||'Event')} · ${esc(s.room)}</small>`,
+      `<a class="link" href="#event/${s.event}/schedule">Schedule</a>${button('Calendar','calendar',s.event+'/'+s.id)}`)).join('')):emptyState)
+  }
+  return wrap(mine.map(c=>`<section class="box walletcard"><div class="row"><div class="actions">${tag(c.checked?'Checked in':c.registration)}${c.position?tag('Position '+c.position):''}${tag(c.type)}</div>
+    <small>${c.status==='Finished'?'Finished':esc(c.timezone)}</small></div>
+    <h2>${esc(c.title)}</h2><p>${timing(c)} · ${esc(c.venue)}</p>
+    <div class="actions">${c.registration==='Confirmed'?primary('Show QR pass','ticket',c.id):''}
+    <a class="link" href="#event/${c.id}">Event details</a><a class="link" href="#event/${c.id}/map">Venue map</a>
+    <a class="link" href="#event/${c.id}/help">Help desk</a></div></section>`).join(''))
+}
+function passDialog(data) {
+  if(data.me?.status!=='Confirmed') return load()
+  dialog('Event pass',`<div class="ticketprint"><h2>${esc(data.title)}</h2>
+    <p>${timing(data)} · ${esc(data.timezone)}<br>${esc(data.venue)}</p>
+    ${data.id?'<small>Event code · '+esc(data.id)+'</small>':''}${qr(data.me.code)}<strong>${esc(data.me.name)}</strong><code>${data.me.code}</code>
+    ${tag(data.me.checked?'Checked in':'Confirmed')}</div>${primary('Print or save PDF','print')}`)
+}
+function calendar(id) {
+  const [event,entry]=id.split('/')
+  const c=find(home.events,event)
+  const s=entry===event?c:find(c.reservations,entry)
+  const clean=v=>v.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/[\r\n]+/g,'\\n')
+  const local=v=>v.replace(/[-:]/g,'')+'00'
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//OpenVenue//Events//EN','BEGIN:VEVENT',
+    'UID:'+s.id+'@openvenue','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+    'DTSTART;TZID='+c.timezone+':'+local(s.start),'DTEND;TZID='+c.timezone+':'+local(s.end),
+    'SUMMARY:'+clean(s.title),'LOCATION:'+clean(s.room||c.venue),'URL:'+eventUrl(event),'END:VEVENT','END:VCALENDAR','']
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+  a.download='openvenue-'+s.id+'.ics'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function intent(action='') {
+  try {
+    if(action) sessionStorage.setItem('ov-next',JSON.stringify({path:location.hash,action,expires:Date.now()+600000}))
+    else sessionStorage.removeItem('ov-next')
+  } catch {}
+}
+function resume() {
+  if(!user || modal.open) return
+  let next
+  try {next=JSON.parse(sessionStorage.getItem('ov-next'))} catch {}
+  if(!next) return
+  intent()
+  if(next.expires<Date.now()) return
+  if(!location.hash && /^#event\/[a-zA-Z0-9_-]{16}(\/[a-z]+)?$/.test(next.path)) {
+    sessionStorage.setItem('ov-next',JSON.stringify(next))
+    location.hash=next.path
+    return
+  }
+  if(next.path!==location.hash) return
+  if(e && !e.role && !e.me && ['register','claim'].includes(next.action)) command({dataset:{do:next.action}})
+  if(route==='manage' && next.action==='create') editor(false)
+}
+
 function card(c) {
   const left=c.capacity-c.count
-  return `<a class="card" href="#event/${c.id}" data-type="${c.type}" data-search="${esc((c.title+' '+c.venue+' '+c.organizer).toLowerCase())}">
+  return `<a class="card" href="#event/${c.id}" data-status="${c.status}" data-type="${c.type}" data-search="${esc((c.title+' '+c.venue+' '+c.organizer).toLowerCase())}">
     <div class="banner">${art(c.type)}<b>${c.type}</b></div>
     <div class="cardbody"><div class="row"><strong class="date">${fmt(c.start)} · ${c.start.slice(11)}</strong>${tag(c.role||c.registration||c.status)}</div>
     <h2>${esc(c.title)}</h2><p>${icon('pin')}${esc(c.venue)}</p>
     <div class="row foot"><span>${icon('people')}${c.role?c.count+' / '+c.capacity+' confirmed':c.status!=='Open'?c.status:left?left+' spots left':'Waitlist open'}</span></div></div></a>`
 }
 function list() {
-  const manage=route==='manage', passes=route==='passes'
-  const events=home.events.filter(c=>manage?c.role:passes?c.registration:c.status!=='Draft')
-  if (!passes && !events.length && (user || !manage) && !home.demo) {
-    const drafts=home.events.filter(c=>c.role && c.status==='Draft')
+  if(route==='passes' || route==='agenda') return wallet(route==='agenda')
+  if(route!=='manage') return discover()
+  if(!user) return shell(`<h1>Organizer workspace</h1>${block('Host an event','<p>Sign in to create an event, manage your team and check in participants.</p><div class="actions">'+signInOptions()+'</div>')}<a class="link" href="#">Attending instead? Browse events</a>`)
+
+  const events=home.events.filter(c=>c.role)
+  if (!events.length) {
     const options=[
       ['Hackathon','Create teams, collect projects and score submissions.'],
       ['Workshop','Schedule sessions and let attendees reserve seats.'],
@@ -99,26 +223,17 @@ function list() {
     return shell(`<div class="welcome"><h1>Plan your next event</h1><p>Choose a format to start a private draft. Invite your team when you’re ready.</p></div>
       <div class="cards templates">${options.map(([type,note])=>`<button type="button" data-do="create" data-id="${type}" class="card template">
         <span class="banner">${art(type)}</span><span class="cardbody"><span class="row"><strong>${type==='Event'?'General event':type}</strong>${icon('plus')}</span>
-        <span class="caption">${note}</span></span></button>`).join('')}</div>
-      ${drafts.length?`<h2 class="drafts">Continue planning</h2><div class="cards">${drafts.map(card).join('')}</div>`:''}`)
+        <span class="caption">${note}</span></span></button>`).join('')}</div>`)
   }
-  const title=manage?'My events':passes?'My passes':'Discover events'
-  const intro=manage?'Plan and run the events you organize.':passes?'Your registrations, reservations and check-in passes.':'Explore upcoming hackathons, workshops and community events.'
-  shell(`<h1>${title}</h1><p>${intro}</p>
-    ${!user && home.demo?`<div class="demo row">${'Explore with sample data. Changes last until the demo stops.'} ${button('Try organizer view '+icon('arrow'),'demo')}</div>`:''}
-    ${!user && (manage||passes)?block('Your workspace',primary('Sign in','login')+button('Create account','signup')):
-    `<div class="filters"><div class="actions">${['All','Hackathon','Workshop','Event'].map((t,i)=>button(i?t+'s':'All events','filter',t,i?'chip':'chip active')).join('')}</div>
-    <label class="search">${icon('search')}<input type="search" id="search" placeholder="Search events or places" aria-label="Search events"></label></div>
-    <div class="cards">${events.map(card).join('')}</div>
-    <div id="noResults" ${events.length?'hidden':''}>${block(events.length?'No matching events':passes?'No passes yet':manage?'Organize your first event':'No public events yet',
-      events.length?'Try another search or category.':passes?'<a class="link" href="#">Browse events</a>':`<p>Create a draft, invite your team and open registration when you’re ready.</p>${primary('Create event','create')}`)}</div>`}`)
+  shell(`<h1>My events</h1><p>Manage the events you organize or help run.</p>
+    <div class="cards wallet">${events.map(card).join('')}</div>`)
 }
 function filter() {
   const type=$('.chip.active').dataset.id
   const query=$('#search').value.trim().toLowerCase()
   let count=0
   for (const c of document.querySelectorAll('.card')) {
-    c.hidden=(type!=='All' && type!==c.dataset.type) || !c.dataset.search.includes(query)
+    c.hidden=($('#openOnly').checked && c.dataset.status!=='Open') || (type!=='All' && type!==c.dataset.type) || !c.dataset.search.includes(query)
     if (!c.hidden) count++
   }
   $('#noResults').hidden=!!count
@@ -153,8 +268,8 @@ function overview() {
     ...(desk?[[e.attendees.filter(a=>a.checked).length,'Checked in'],[e.attendees.length-e.count,'Waitlisted']]:[]),
     ...(e.role?[[e.tasks.filter(t=>t.state!=='Done').length,'Open tasks']]:[])].map(([v,l])=>`<div><strong>${v}</strong><small>${l}</small></div>`).join('')}</div>`
   const pass=e.me ? block('Your event pass',e.me.status==='Confirmed'?
-    `<div class="pass">${qr(e.me.code)}<div><h3>${esc(e.me.name)}</h3><code>${e.me.code}</code>${e.me.checked?tag('Checked in'):''}<p>Show this code at the entrance.</p></div></div>`:
-    '<p>You are on the waitlist. Refresh to see if a seat has opened.</p>',
+    `<div class="pass">${qr(e.me.code)}<div><h3>${esc(e.me.name)}</h3><small>Event code · ${e.id}</small><small>Private pass code</small><code>${e.me.code}</code>${button('Open full pass','ticket',e.id)} ${e.me.checked?tag('Checked in'):''}<p>Show this code at the entrance.</p></div></div>`:
+    `<p>Your waitlist position is ${e.position}. Refresh to see if a seat has opened.</p>`,
     e.me.checked?button('Certificate','certificate'):e.status!=='Finished'?button('Cancel registration','cancel'):''):''
   return stats+pass+`<div class="columns"><div>${block('About the event',`<p class="prose">${esc(e.description||'Details coming soon.')}</p><small>Organized by ${esc(e.organizer)}</small>`)}
     ${block('Schedule',e.sessions.slice(0,3).map(s=>row(`<strong>${esc(s.title)}</strong><small>${timing(s)} · ${esc(s.room)}</small>`)).join('')||empty('No sessions yet.'),`<a class="link" href="#event/${e.id}/schedule">See all</a>`)}</div>
@@ -278,7 +393,7 @@ async function scan() {
   } finally {stream?.getTracks().forEach(t=>t.stop())}
 }
 async function copy(text) {
-  try {await navigator.clipboard.writeText(text);toast('Copied')}
+  try {await navigator.clipboard.writeText(text);toast('Copied');if(modal.open){const control=modal.querySelector('[data-do=copy]:focus');if(control) control.textContent='Copied'}}
   catch {dialog('Copy this value',`<code>${esc(text)}</code>`)}
 }
 async function command(btn,ev) {
@@ -291,14 +406,36 @@ async function command(btn,ev) {
       btn.classList.add('active')
       return filter()
     case 'close': return modal.close()
-    case 'login': case 'signup': case 'recover': return auth(action)
+    case 'login': case 'signup': case 'recover': case 'device': return auth(action)
+    case 'account': return account()
+    case 'browse': intent(); modal.close(); return
+    case 'resume': modal.close(); return resume()
+    case 'deviceCode': {
+      const {code}=await api('auth',{action:'deviceCode'})
+      return dialog('One-time sign-in code',`<p>Enter this code only on your own device. It grants account access and expires in five minutes.</p><code>${code}</code>${button('Copy code','copy',code)}`)
+    }
+    case 'reveal': {
+      const field=modal.querySelector('[name=password]')
+      field.type=field.type==='password'?'text':'password'
+      btn.textContent=field.type==='password'?'Show password':'Hide password'
+      return
+    }
+    case 'reset': return discover()
+    case 'gatePass':
+      return form('Open your QR pass','gatePass',input('event','Event code or link','text',id)+input('code','Private pass code','password','','required minlength="16" maxlength="16" autocomplete="off"')+
+        '<p>Use the code printed under your QR. To claim an imported registration, open the event instead.</p>','Show pass')
+    case 'joinEvent': return form('Find an event','joinEvent',input('invite','Event code or event link')+'<p>For a private claim code, open the event first and select Claim existing pass.</p>','Open event')
+    case 'ticket': return passDialog(await api('events/'+id))
+    case 'calendar': return calendar(id)
+
     case 'demo': case 'logout':
       if (home.hosted) return dialog('Sign out', '<a class="authlink primary" href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out of OpenVenue</a>')
       return submit({action})
-    case 'create': return user?editor(false,id||"Hackathon"):auth()
+    case 'create': return user?editor(false,id||'Hackathon'):auth()
     case 'edit': return editor(true)
     case 'copy': return copy(id)
-    case 'share': return e.status==='Draft'?toast('Publish the event before sharing.'):copy(eventUrl(e.id))
+    case 'share': return e.status==='Draft'?toast('Publish the event before sharing.'):
+      dialog('Share event',`<p>Event code</p><code>${e.id}</code><div class="actions">${button('Copy code','copy',e.id)}${primary('Copy event link','copy',eventUrl(e.id))}</div>`)
     case 'csv': return exportCSV()
     case 'scan': return scan()
     case 'print': return window.print()
@@ -312,14 +449,16 @@ async function command(btn,ev) {
     case 'import':
       return form('Import roster','import','<p>Paste up to 500 rows from a spreadsheet, separated by tabs. Use name, email, organization and enrollment number in that order. The last two columns are optional. Skip the heading row.</p>'+area('rows','Spreadsheet rows'),'Import')
     case 'claim':
-      return user?form('Claim your pass','claim',input('claim','Private code from the organizer'),'Claim pass'):auth()
+      if(!user){intent('claim');return auth()}
+      return form('Claim your pass','claim',input('claim','Private code from the organizer'),'Claim pass')
     case 'slot':
       return form('Manage reservations','book',hidden('participant',id)+
         select('id','Session',e.sessions.map(s=>[s.id,s.title+' · '+fmt(s.start,true)]))+
         select('release','Action',[['','Reserve'],['yes','Release']]))
     case 'register':
-      return user?form('Register for '+esc(e.title),action,`<p>${esc(user.name)} · Your contact details will be visible to organizers and check-in staff.</p>`+
-        input('contact','Contact email','email')+input('organization','College or organization (optional)','text','',''),'Confirm registration'):auth()
+      if(!user){intent('register');return auth()}
+      return form('Register for '+esc(e.title),action,`<p>Your contact details will be visible to organizers and check-in staff.</p>`+
+        input('name','Name on pass','text',user.name,'required maxlength="80" autocomplete="name"')+input('contact','Contact email','email',home.contact||'','required autocomplete="email"')+input('organization','College or organization (optional)','text','',''),e.count<e.capacity?'Confirm registration':'Join waitlist')
     case 'notice':
       return form('Post an announcement',action,area('text','Public update')+input('url','Photo album or other link (optional)','url','',''),'Publish')
     case 'session': {
@@ -382,18 +521,28 @@ async function mutate(b) {
   if (e?.id!==eventId) return
   e=updated
   modal.close()
-  const y=scrollY
+  const y=['register','claim'].includes(b.action)?0:scrollY
   dashboard()
   window.scrollTo(0,y)
   toast(b.action==='checkin'?(b.undo?'Check-in reversed':'Checked in'):b.action==='register'?e.me.status:'Saved')
 }
 async function submit(b) {
-  if (['signup','login','demo','guest','logout','recover'].includes(b.action)) {
+  if(['joinEvent','gatePass'].includes(b.action)) {
+    const raw=(b.event||b.invite).trim()
+    const id=raw.match(/^(?:https?:\/\/[^#]+#event\/|#event\/)?([\w-]{16})(?:\/[a-z]+)?$/i)?.[1]
+    if(!id) throw Error('Enter a 16-character event code or the event link.')
+    if(b.action==='gatePass') return passDialog(await api('events/'+id,{action:'gatePass',code:b.code.trim()}))
+    await api('events/'+id)
+    modal.close()
+    location.hash='event/'+id
+    return
+  }
+  if (['signup','login','demo','device','logout','recover'].includes(b.action)) {
     const account=await api('auth',b)
     modal.close()
     if (b.action==='demo') location.hash='manage'
     else if (b.action==='logout') location.hash=''
-    await load()
+    await load(!account.recovery)
     if (account.recovery) credentials(account.recovery)
     return
   }
@@ -444,10 +593,10 @@ document.addEventListener('submit',ev=>{
 })
 document.addEventListener('input',ev=>{
   if (ev.target.name==='type') modal.querySelector('[name=teamSize]').closest('label').hidden=ev.target.value!=='Hackathon'
-  if (ev.target.id==='search') filter()
+  if (['search','openOnly'].includes(ev.target.id)) filter()
   if (ev.target.id==='guestSearch') $('#guests').innerHTML=guests(ev.target.value)
 })
-async function load() {
+async function load(continueLogin=true) {
   const version=++loadId
   const [path,id,tab]=location.hash.slice(1).split('/')
   try {
@@ -457,12 +606,13 @@ async function load() {
     home=data
     user=home.user
     e=current
-    route=path
+    route=path==='attend'?'':path
     page=tab
     if (path==='invite' && /^[\w-]{16}$/.test(id) && /^[\w-]{32}$/.test(tab)) {
-      shell(block('Join an organizing team',user?`<p>Accept this invitation as @${esc(user.handle)}?</p>${primary('Accept invitation','accept')}`:primary('Sign in','login')+button('Create account','signup')))
+      shell(block('Join an organizing team',user?`<p>Accept this invitation as @${esc(user.handle)}?</p>${primary('Accept invitation','accept')}`:signInOptions()))
     } else if (e) dashboard()
     else list()
+    if(continueLogin) resume()
   } catch (error) {
     if (version===loadId) root.innerHTML=`<main>${block('Could not load this page',`<p>${esc(error.message)}</p><a class="link" href="#">Back to events</a> ${button('Retry','refresh')}`)}</main>`
   }
