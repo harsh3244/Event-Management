@@ -1,0 +1,461 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        'superAdmin' in request.auth.token &&
+        request.auth.token.superAdmin == true;
+    }
+
+    function isNotSuspended() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspended', false) != true
+      );
+    }
+
+    function memberDoc(eventId, uid) {
+      return /databases/$(database)/documents/events/$(eventId)/members/$(uid);
+    }
+
+    function isEventMember(eventId) {
+      return isSignedIn() &&
+        exists(memberDoc(eventId, request.auth.uid)) &&
+        get(memberDoc(eventId, request.auth.uid)).data.active == true;
+    }
+
+    function isEventOwnerOrManager(eventId) {
+      return isSuperAdmin() || (
+        isEventMember(eventId) &&
+        get(memberDoc(eventId, request.auth.uid)).data.roleId in ['owner', 'co_organizer', 'event_manager']
+      );
+    }
+
+    function hasEventPerm(eventId, perm) {
+      return isSuperAdmin() || (
+        isEventMember(eventId) && (
+          get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner' ||
+          get(memberDoc(eventId, request.auth.uid)).data.permissions[perm] == true
+        )
+      );
+    }
+
+    function isApprovedRegistrant(eventId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isOrgMember(orgId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid));
+    }
+
+    function isOrgAdmin(orgId) {
+      return isSuperAdmin() || (
+        isOrgMember(orgId) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role in ['owner', 'admin']
+      );
+    }
+
+    // Users & personal subcollections
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create: if isSignedIn() &&
+        request.auth.uid == uid &&
+        !('superAdmin' in request.resource.data) &&
+        !('suspended' in request.resource.data) &&
+        !('role' in request.resource.data);
+      allow update: if (
+        isSignedIn() &&
+        request.auth.uid == uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['superAdmin', 'suspended', 'role'])
+      ) || isSuperAdmin();
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+
+      match /notifications/{notificationId} {
+        allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+        allow create: if isSignedIn() && (
+          request.auth.uid == uid ||
+          isSuperAdmin() ||
+          (request.resource.data.eventId is string && isEventMember(request.resource.data.eventId))
+        );
+        allow update: if isSignedIn() && request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+        allow delete: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      }
+
+      match /bookmarks/{eventId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Organizations
+    match /organizations/{orgId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isOrgAdmin(orgId) || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+
+      match /members/{uid} {
+        allow read: if isOrgMember(orgId) || isSuperAdmin() || (isSignedIn() && request.auth.uid == uid);
+        allow create: if isOrgAdmin(orgId) || (
+          isSignedIn() &&
+          request.auth.uid == uid &&
+          get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+        );
+        allow update, delete: if isOrgAdmin(orgId);
+      }
+    }
+
+    // Public discovery projection
+    match /publicEvents/{eventId} {
+      allow read: if (
+        resource.data.get('visibility', 'public') == 'public' &&
+        resource.data.get('status', 'draft') != 'draft' &&
+        resource.data.get('moderatedHidden', false) != true
+      ) || isEventMember(eventId) || isSuperAdmin();
+      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || isSuperAdmin();
+      allow delete: if (isEventMember(eventId) && get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner') || isSuperAdmin();
+    }
+
+    // Invites
+    match /invites/{inviteId} {
+      allow get: if isSignedIn();
+      allow list: if isSuperAdmin() || (isSignedIn() && (resource.data.createdBy == request.auth.uid || isEventOwnerOrManager(resource.data.eventId)));
+      allow create: if isSignedIn() && (hasEventPerm(request.resource.data.eventId, 'manage') || isEventOwnerOrManager(request.resource.data.eventId));
+      allow update: if isSignedIn() && (
+        hasEventPerm(resource.data.eventId, 'manage') ||
+        isEventOwnerOrManager(resource.data.eventId) ||
+        (
+          resource.data.revoked != true &&
+          resource.data.usedBy == null &&
+          request.resource.data.usedBy == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        )
+      );
+      allow delete: if isSignedIn() && (hasEventPerm(resource.data.eventId, 'manage') || isEventOwnerOrManager(resource.data.eventId) || isSuperAdmin());
+    }
+
+    // Public certificate verification
+    match /certificateVerification/{verificationId} {
+      allow get: if true;
+      allow list: if isSuperAdmin();
+      allow create, update: if isSignedIn() && (
+        hasEventPerm(request.resource.data.eventId, 'manage') ||
+        hasEventPerm(request.resource.data.eventId, 'create') ||
+        isEventOwnerOrManager(request.resource.data.eventId)
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Platform settings, abuse reports, audit logs
+    match /platformSettings/{settingId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /abuseReports/{reportId} {
+      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.reporterUid == request.auth.uid;
+      allow read, update, delete: if isSuperAdmin();
+    }
+
+    match /platformAuditLogs/{logId} {
+      allow read, create: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    // Multi-tenant Event Documents & Subcollections
+    match /events/{eventId} {
+      allow read: if isEventMember(eventId) || isSuperAdmin() || (
+        isSignedIn() && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+      ) || (
+        resource.data.get('visibility', 'public') != 'private' &&
+        resource.data.get('status', 'draft') != 'draft' &&
+        resource.data.get('moderatedHidden', false) != true
+      );
+      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || isSuperAdmin();
+      allow delete: if (isEventMember(eventId) && get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner') || isSuperAdmin();
+
+      match /privateConfig/{docId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || isApprovedRegistrant(eventId);
+        allow write: if isEventOwnerOrManager(eventId) || hasEventPerm(eventId, 'edit');
+      }
+
+      match /counters/{counterId} {
+        allow read: if isSignedIn();
+        allow create: if isEventOwnerOrManager(eventId) || (
+          isSignedIn() && get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid
+        );
+        allow update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
+          isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'updatedAt'])
+        );
+        allow delete: if isSuperAdmin();
+      }
+
+      match /members/{uid} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && request.auth.uid == uid);
+        allow create: if (
+          isSignedIn() &&
+          request.auth.uid == uid &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid &&
+          request.resource.data.roleId == 'owner'
+        ) || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
+          isSignedIn() &&
+          request.auth.uid == uid &&
+          request.resource.data.inviteId is string &&
+          exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)) &&
+          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.eventId == eventId &&
+          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.get('revoked', false) != true &&
+          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.get('usedBy', null) == null &&
+          request.resource.data.roleId == get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.roleId
+        );
+        allow update, delete: if hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /customRoles/{roleId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin();
+        allow write: if hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /registrations/{regId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (
+          isSignedIn() && (regId == request.auth.uid || resource.data.uid == request.auth.uid)
+        );
+        allow create: if (
+          isSignedIn() &&
+          isNotSuspended() &&
+          regId == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.checkedIn == false &&
+          request.resource.data.status in ['pending', 'approved', 'waitlisted']
+        ) || hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
+        allow update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
+          isSignedIn() &&
+          resource.data.uid == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'checkedIn', 'checkedInAt', 'checkedOutAt', 'qrToken', 'registrationId', 'uid', 'feePaid'
+          ]) &&
+          (
+            request.resource.data.status == resource.data.status ||
+            request.resource.data.status == 'cancelled'
+          )
+        );
+        allow delete: if hasEventPerm(eventId, 'delete') || isEventOwnerOrManager(eventId);
+      }
+
+      match /qrTokens/{qrToken} {
+        allow get: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow list: if hasEventPerm(eventId, 'view') || isEventOwnerOrManager(eventId);
+        allow create: if (isSignedIn() && request.resource.data.uid == request.auth.uid) || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
+        allow update, delete: if hasEventPerm(eventId, 'manage') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
+      }
+
+      match /registrationForms/{formId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /slots/{slotId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow create, delete: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+        allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
+          isApprovedRegistrant(eventId) &&
+          resource.data.allowSelfSelect == true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedCount', 'updatedAt'])
+        );
+      }
+
+      match /attendance/{attendanceId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow create, update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+        allow delete: if hasEventPerm(eventId, 'delete') || isEventOwnerOrManager(eventId);
+      }
+
+      match /teams/{teamId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || isApprovedRegistrant(eventId);
+        allow create: if isEventOwnerOrManager(eventId) || (
+          isApprovedRegistrant(eventId) && request.resource.data.leaderUid == request.auth.uid
+        );
+        allow update: if isEventOwnerOrManager(eventId) || (
+          isApprovedRegistrant(eventId) && (
+            resource.data.leaderUid == request.auth.uid ||
+            request.auth.uid in resource.data.memberUids ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'joinRequests', 'updatedAt'])
+          )
+        );
+        allow delete: if isEventOwnerOrManager(eventId) || (isSignedIn() && resource.data.leaderUid == request.auth.uid);
+      }
+
+      match /submissions/{subId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)).data.memberUids
+        ) || get(/databases/$(database)/documents/events/$(eventId)).data.hackathon.resultsPublished == true;
+        allow create: if isEventOwnerOrManager(eventId) || (
+          isApprovedRegistrant(eventId) &&
+          exists(/databases/$(database)/documents/events/$(eventId)/teams/$(request.resource.data.teamId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(request.resource.data.teamId)).data.memberUids
+        );
+        allow update: if isEventOwnerOrManager(eventId) || (
+          isApprovedRegistrant(eventId) &&
+          resource.data.locked != true &&
+          exists(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)).data.memberUids
+        );
+        allow delete: if isEventOwnerOrManager(eventId);
+      }
+
+      match /evaluations/{evalId} {
+        allow read: if isEventOwnerOrManager(eventId) || isSuperAdmin() || (
+          isEventMember(eventId) && resource.data.judgeUid == request.auth.uid
+        );
+        allow create: if isEventOwnerOrManager(eventId) || (
+          isEventMember(eventId) &&
+          get(memberDoc(eventId, request.auth.uid)).data.roleId == 'judge' &&
+          request.resource.data.judgeUid == request.auth.uid
+        );
+        allow update: if isEventOwnerOrManager(eventId) || (
+          isEventMember(eventId) &&
+          get(memberDoc(eventId, request.auth.uid)).data.roleId == 'judge' &&
+          resource.data.judgeUid == request.auth.uid &&
+          request.resource.data.judgeUid == request.auth.uid
+        );
+        allow delete: if isEventOwnerOrManager(eventId);
+      }
+
+      match /leaderboard/{entryId} {
+        allow read: if isEventOwnerOrManager(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.hackathon.resultsPublished == true;
+        allow write: if isEventOwnerOrManager(eventId) || hasEventPerm(eventId, 'manage');
+      }
+
+      match /tasks/{taskId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin();
+        allow create, update: if isEventMember(eventId) || isSuperAdmin();
+        allow delete: if hasEventPerm(eventId, 'delete') || isEventOwnerOrManager(eventId);
+      }
+
+      match /checklists/{checklistId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin();
+        allow write: if isEventMember(eventId) || isSuperAdmin();
+      }
+
+      match /announcements/{annId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (
+          resource.data.audience != 'staff' && (
+            isApprovedRegistrant(eventId) ||
+            get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft'
+          )
+        );
+        allow write: if hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /grievances/{ticketId} {
+        allow read: if (
+          isEventMember(eventId) && (
+            resource.data.scope == 'internal' ||
+            hasEventPerm(eventId, 'view') ||
+            isEventOwnerOrManager(eventId)
+          )
+        ) || isSuperAdmin() || (
+          isSignedIn() && resource.data.scope == 'participant' && resource.data.createdByUid == request.auth.uid
+        );
+        allow create: if isSignedIn() && isNotSuspended() &&
+          request.resource.data.createdByUid == request.auth.uid && (
+            request.resource.data.scope == 'participant' || isEventMember(eventId)
+          );
+        allow update: if (
+          isEventMember(eventId) && (
+            hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId)
+          )
+        ) || (
+          isSignedIn() &&
+          resource.data.createdByUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['messages', 'status', 'rating', 'updatedAt'])
+        );
+        allow delete: if isEventOwnerOrManager(eventId);
+      }
+
+      match /venues/{venueId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /floors/{floorId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /markers/{markerId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /feedback/{feedbackId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid && feedbackId == request.auth.uid;
+        allow delete: if isEventOwnerOrManager(eventId);
+      }
+
+      match /certificates/{certId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow write: if hasEventPerm(eventId, 'manage') || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin();
+        allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /sponsors/{sponsorId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /inventory/{itemId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin();
+        allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /coupons/{couponId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
+      }
+
+      match /travel/{recordId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+      }
+
+      match /gallery/{itemId} {
+        allow read: if isEventMember(eventId) || isSuperAdmin() || (
+          resource.data.visibility == 'public' && resource.data.moderated != false
+        ) || (resource.data.visibility == 'participants' && isApprovedRegistrant(eventId));
+        allow write: if hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isEventOwnerOrManager(eventId) || isSuperAdmin();
+        allow create: if isEventMember(eventId) || isSuperAdmin();
+        allow update, delete: if false;
+      }
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
