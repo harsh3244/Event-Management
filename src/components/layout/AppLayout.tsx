@@ -64,14 +64,103 @@ const ADMIN_NAV: NavItem[] = [
 
 export function AppFooter() {
   return (
-    <footer className="no-print border-t bg-card/60 py-8 text-sm text-muted-foreground">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-        <div className="flex items-center gap-3">
-          <OpenVenueLogo />
+    <footer className="no-print border-t bg-card py-12 text-sm text-muted-foreground">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="grid gap-8 pb-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-3">
+            <OpenVenueLogo showTagline />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Free, open-source event operations platform built on Firebase for colleges, clubs,
+              hackathons, and technical communities.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+              Participate
+            </h4>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <Link to="/explore" className="hover:text-primary">
+                  Explore All Events
+                </Link>
+              </li>
+              <li>
+                <Link to="/explore?type=hackathon" className="hover:text-primary">
+                  Hackathons & Sprints
+                </Link>
+              </li>
+              <li>
+                <Link to="/explore?type=workshop" className="hover:text-primary">
+                  Hands-on Workshops
+                </Link>
+              </li>
+              <li>
+                <Link to="/verify" className="hover:text-primary">
+                  Verify Certificate
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+              Organize
+            </h4>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <Link to="/organizer/create-event" className="hover:text-primary">
+                  Host an Event
+                </Link>
+              </li>
+              <li>
+                <Link to="/organizer/dashboard" className="hover:text-primary">
+                  Organizer Workspace
+                </Link>
+              </li>
+              <li>
+                <Link to="/organizer/organizations" className="hover:text-primary">
+                  Organizations
+                </Link>
+              </li>
+              <li>
+                <Link to="/participant/dashboard" className="hover:text-primary">
+                  Participant Portal
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+              Open Source & Trust
+            </h4>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a
+                  href="https://github.com/harsh3244/Event-Management"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-primary"
+                >
+                  GitHub Repository
+                </a>
+              </li>
+              <li>
+                <span>MIT License · Zero Paid Lock-in</span>
+              </li>
+              <li>
+                <span>Firebase Auth & Firestore Secured</span>
+              </li>
+            </ul>
+          </div>
         </div>
-        <div className="text-center sm:text-right">
-          <p className="font-medium text-foreground">Built with love by Harshvardhan Hajgude</p>
-          <p className="text-xs text-muted-foreground">Open Source | Free to Use · MIT License</p>
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t pt-6 text-xs sm:flex-row">
+          <p className="font-medium text-foreground">
+            Built with love by Harshvardhan Hajgude
+          </p>
+          <p className="text-muted-foreground">Open Source | Free to Use</p>
         </div>
       </div>
     </footer>
@@ -81,33 +170,72 @@ export function AppFooter() {
 export function PublicHeader() {
   const { user, profile, logout } = useAuth()
   const { theme, toggleTheme, isOnline } = useAppStore()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [navSearch, setNavSearch] = useState('')
+
+  const handleNavSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!navSearch.trim()) {
+      navigate('/explore')
+      return
+    }
+    navigate(`/explore?q=${encodeURIComponent(navSearch.trim())}`)
+  }
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
+    <header className="no-print sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md">
       {!isOnline && (
         <div className="flex items-center justify-center gap-2 bg-amber-500 px-3 py-1 text-xs font-medium text-slate-950">
           <WifiOff className="h-3.5 w-3.5" />
           You are offline. Showing cached resources.
         </div>
       )}
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2">
-          <OpenVenueLogo />
-        </Link>
-
-        <nav className="hidden items-center gap-6 md:flex">
-          <Link to="/explore" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-            Explore Events
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex items-center gap-5">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
+            <OpenVenueLogo />
           </Link>
-          <Link to="/verify" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-            Verify Certificate
+
+          <form
+            onSubmit={handleNavSearch}
+            className="hidden items-center rounded-full border bg-muted/50 px-3 py-1.5 transition-colors focus-within:border-primary focus-within:bg-background lg:flex"
+          >
+            <Compass className="mr-2 h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder="Search events, hackathons..."
+              className="w-48 bg-transparent text-xs outline-none placeholder:text-muted-foreground xl:w-60"
+            />
+          </form>
+        </div>
+
+        <nav className="hidden items-center gap-5 md:flex">
+          <Link
+            to="/explore?type=hackathon"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+          >
+            Hackathons
           </Link>
           <Link
-            to={user ? '/organizer/create-event' : '/signup?redirect=/organizer/create-event'}
-            className="text-sm font-medium text-muted-foreground hover:text-foreground"
+            to="/explore?type=workshop"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
           >
-            Host an Event
+            Workshops
+          </Link>
+          <Link
+            to="/explore"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+          >
+            Explore
+          </Link>
+          <Link
+            to="/verify"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+          >
+            Verify
           </Link>
         </nav>
 
@@ -117,13 +245,16 @@ export function PublicHeader() {
           </Button>
           {user ? (
             <div className="hidden items-center gap-2 sm:flex">
-              <Link to="/participant/dashboard">
-                <Button variant="outline" size="sm">
-                  Dashboard
+              <Link to="/organizer/create-event">
+                <Button variant="outline" size="sm" className="rounded-full">
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  Host Event
                 </Button>
               </Link>
-              <Link to="/organizer/dashboard">
-                <Button size="sm">Organizer Studio</Button>
+              <Link to="/participant/dashboard">
+                <Button size="sm" className="rounded-full">
+                  {profile?.fullName?.split(' ')[0] || 'Dashboard'}
+                </Button>
               </Link>
               <Button variant="ghost" size="icon" onClick={() => logout()} title="Sign out">
                 <LogOut className="h-4 w-4" />
@@ -131,13 +262,20 @@ export function PublicHeader() {
             </div>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
+              <Link to="/organizer/create-event">
+                <Button variant="outline" size="sm" className="rounded-full">
+                  Host Event
+                </Button>
+              </Link>
               <Link to="/login">
-                <Button variant="ghost" size="sm">
-                  Sign in
+                <Button variant="ghost" size="sm" className="rounded-full">
+                  Login
                 </Button>
               </Link>
               <Link to="/signup">
-                <Button size="sm">Get Started</Button>
+                <Button size="sm" className="rounded-full">
+                  Sign up
+                </Button>
               </Link>
             </div>
           )}

@@ -54,11 +54,32 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
-      <Link to="/" className="mb-6">
-        <OpenVenueLogo showTagline />
-      </Link>
-      <Card className="w-full max-w-md">
+    <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
+      <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
+        <Link to="/">
+          <OpenVenueLogo showTagline className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300" />
+        </Link>
+        <div className="space-y-4">
+          <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
+            One platform. Every event.
+          </span>
+          <h2 className="text-3xl font-bold leading-tight">
+            Trusted registration passes, schedules, and verified certificates.
+          </h2>
+          <p className="text-sm text-slate-300">
+            Sign in once to participate in hackathons and workshops or switch into your Organizer
+            Workspace to run events end-to-end.
+          </p>
+        </div>
+        <p className="text-xs text-slate-400">
+          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
+        </p>
+      </div>
+      <div className="flex flex-col items-center justify-center p-4 sm:p-8">
+        <Link to="/" className="mb-6 lg:hidden">
+          <OpenVenueLogo showTagline />
+        </Link>
+        <Card className="w-full max-w-md shadow-md">
         <CardHeader>
           <CardTitle className="text-xl">Welcome back</CardTitle>
           <CardDescription>Sign in to manage registrations, passes, or events.</CardDescription>
@@ -152,6 +173,7 @@ export function LoginPage() {
           </p>
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }
@@ -190,11 +212,32 @@ export function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
-      <Link to="/" className="mb-6">
-        <OpenVenueLogo showTagline />
-      </Link>
-      <Card className="w-full max-w-md">
+    <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
+      <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
+        <Link to="/">
+          <OpenVenueLogo showTagline className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300" />
+        </Link>
+        <div className="space-y-4">
+          <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
+            One platform. Every event.
+          </span>
+          <h2 className="text-3xl font-bold leading-tight">
+            Trusted registration passes, schedules, and verified certificates.
+          </h2>
+          <p className="text-sm text-slate-300">
+            Sign in once to participate in hackathons and workshops or switch into your Organizer
+            Workspace to run events end-to-end.
+          </p>
+        </div>
+        <p className="text-xs text-slate-400">
+          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
+        </p>
+      </div>
+      <div className="flex flex-col items-center justify-center p-4 sm:p-8">
+        <Link to="/" className="mb-6 lg:hidden">
+          <OpenVenueLogo showTagline />
+        </Link>
+        <Card className="w-full max-w-md shadow-md">
         <CardHeader>
           <CardTitle className="text-xl">Create your OpenVenue account</CardTitle>
           <CardDescription>
@@ -278,6 +321,7 @@ export function SignupPage() {
           </p>
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }
