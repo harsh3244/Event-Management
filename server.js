@@ -5,7 +5,7 @@ import { scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { resolve, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { key, check, field, createEvent, act, summary, view } from './events.js'
+import { key, check, field, createEvent, act, gatePass, summary, view } from './events.js'
 import { seed } from './seed.js'
 
 const hash = v=>createHash('sha256').update(v).digest('hex')
@@ -38,6 +38,9 @@ export function app({file=':memory:',demo=false,organizerCode='',origin=''}={}) 
     PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT, handle TEXT UNIQUE, salt TEXT, password BLOB, recovery TEXT);
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid TEXT REFERENCES users(id), expires INTEGER);
+    CREATE TABLE IF NOT EXISTS devices(
+      code TEXT PRIMARY KEY, session TEXT UNIQUE REFERENCES sessions(token) ON DELETE CASCADE,
+      expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, doc TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY, event TEXT, mime TEXT, bytes BLOB);`)
   const sql = s=>db.prepare(s)
@@ -85,6 +88,18 @@ export function app({file=':memory:',demo=false,organizerCode='',origin=''}={}) 
   }
   async function auth(b) {
     if (b.action==='demo' && demo) return safeUser(sql("SELECT * FROM users WHERE handle='organizer'").get())
+    if (b.action==='device') {
+      const digest=hash(field(b.code,'device code',24))
+      return transaction(()=>{
+        const now=Date.now()
+        const account=sql(`SELECT id,name,handle FROM devices
+          JOIN sessions ON devices.session=sessions.token JOIN users ON users.id=sessions.uid
+          WHERE devices.code=? AND devices.expires>? AND sessions.expires>?`).get(digest,now,now)
+        check(account,'Invalid or expired sign-in code.',401)
+        sql('DELETE FROM devices WHERE code=?').run(digest)
+        return account
+      })
+    }
     const handle = field(b.handle,'username',32).toLowerCase()
     check(/^[a-z0-9_-]{3,32}$/.test(handle),'Username needs 3–32 letters, digits, underscores or hyphens.')
     check(typeof b.password==='string' && b.password.length>=10 && b.password.length<=200,'Use 10–200 characters for your password.')
@@ -163,12 +178,23 @@ export function app({file=':memory:',demo=false,organizerCode='',origin=''}={}) 
           return send({})
         }
         limit(req,'auth',60)
+        sql('DELETE FROM devices WHERE expires<=?').run(Date.now())
+        if (b.action==='deviceCode') {
+          check(user,'Sign in on this device first.',401)
+          const code=key(18)
+          sql('INSERT OR REPLACE INTO devices VALUES(?,?,?)').run(hash(code),token,Date.now()+300000)
+          return send({code})
+        }
         const account = await auth(b)
         const sid = key(32)
         sql('DELETE FROM sessions WHERE token=?').run(token)
         sql('INSERT INTO sessions VALUES(?,?,?)').run(hash(sid),account.id,Date.now()+sevenDays*1000)
         cookie(sid,sevenDays)
         return send(account)
+      }
+      if (match && b.action==='gatePass') {
+        limit(req,'pass',60)
+        return send(gatePass(get(match[1]),b.code))
       }
       check(user,'Sign in to continue.',401)
       if (path==='/api/events') {

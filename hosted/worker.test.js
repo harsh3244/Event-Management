@@ -33,3 +33,42 @@ test('hosted worker enforces identity, persists shared records, manages maps and
   await req('host',path,{action:'checkin',code},400)
   assert.equal((await req('host','/api/home')).events[0].count,1)
 })
+
+test('signed-out browsing and pass retrieval reveal no roster, bookings or private contact data',async()=>{
+  const env=local()
+  async function call(path,user,b,expected=200) {
+    const headers={'Content-Type':'application/json','X-OpenVenue':'1'}
+    if(user) {
+      headers['oai-authenticated-user-id']=user
+      headers['oai-authenticated-user-email']=user+'@example.org'
+    }
+    const r=await worker.fetch(new Request('https://site.example/api/'+path,{headers,method:b?'POST':'GET',body:JSON.stringify(b)}),env)
+    assert.equal(r.status,expected)
+    return r.json()
+  }
+  const {id}=await call('events','owner',spec)
+  const path='events/'+id
+  assert.deepEqual((await call('home')).events,[])
+  await call(path,'owner',{action:'status',version:1,status:'Open'})
+  const session=(await call(path,'owner',{action:'session',version:2,title:'Lab',room:'A',capacity:1,start:spec.start,end:spec.end})).sessions[0]
+  await call(path,null,{action:'register'},401)
+  const {me}=await call(path,'first',{action:'register',name:'Nina',contact:'n@example.org'})
+  await call(path,'first',{action:'book',id:session.id})
+  const queued=await call(path,'next',{action:'register',contact:'two@example.org'})
+  assert.equal(queued.position,1)
+  const home=await call('home','first')
+  assert.equal(home.contact,'first@example.org')
+  assert.equal(home.events[0].reservations[0].room,'A')
+  const guest=await call('home')
+  assert.equal(guest.events.length,1)
+  assert.equal(guest.events[0].reservations,undefined)
+  assert.equal(guest.contact,undefined)
+  const pass=await call(path,null,{action:'gatePass',code:me.code})
+  assert.deepEqual(pass.me,{code:me.code,status:'Confirmed',checked:false})
+  assert.ok(!JSON.stringify(pass).includes('Nina'))
+  await call(path,null,{action:'gatePass',code:queued.me.code},404)
+  await call(path,null,{action:'gatePass',code:'invalid'},404)
+  await call(path,'first',{action:'cancel'})
+  await call(path,null,{action:'gatePass',code:me.code},404)
+  assert.equal((await call('home','next')).events[0].registration,'Confirmed')
+})

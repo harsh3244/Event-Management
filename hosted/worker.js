@@ -1,4 +1,4 @@
-import {key,check,act,summary,view,createEvent} from '../events.js'
+import {key,check,act,gatePass,summary,view,createEvent} from '../events.js'
 
 const secure = {
   'Cache-Control':'private, no-store',
@@ -92,7 +92,7 @@ async function route(req,env) {
         }
         if(results.length<25) break
       }
-      return json({user,hosted:true,events:events.sort((a,b)=>a.start.localeCompare(b.start))})
+      return json({user,hosted:true,contact:user?req.headers.get('oai-authenticated-user-email'):undefined,events:events.sort((a,b)=>a.start.localeCompare(b.start))})
     }
     if(match) return json(view(await get(env.DB,match[1]),uid))
     const image=path.match(/^\/images\/([\w-]{16})\/([\w-]{16})$/)
@@ -105,7 +105,6 @@ async function route(req,env) {
     }
   }
   check(req.method==='POST' && (path==='/api/events'||match),'Not found.',404)
-  check(user,'Sign in to continue.',401)
   check(req.headers.get('X-OpenVenue')==='1' && req.headers.get('Content-Type')==='application/json' &&
     (!req.headers.has('Origin')||req.headers.get('Origin')===url.origin),'Invalid request.',403)
   check(Number(req.headers.get('Content-Length'))<=3000000,'Upload too large.',413)
@@ -114,6 +113,8 @@ async function route(req,env) {
   let b
   try {b=JSON.parse(raw)} catch {check(false,'Invalid JSON.')}
   check(b && typeof b==='object' && !Array.isArray(b),'Object required.')
+  if(match && b.action==='gatePass') return json(gatePass(await get(env.DB,match[1]),b.code))
+  check(user,'Sign in to continue.',401)
   if (match) return update(env,match[1],user,b)
   const e=createEvent(b,user)
   await env.DB.prepare('INSERT INTO events(id,version,doc) VALUES(?,?,?)').bind(e.id,e.version,JSON.stringify(e)).run()
