@@ -28,7 +28,8 @@
 git clone https://github.com/harsh3244/Event-Management.git
 cd Event-Management
 npm install
-cp .env.example .env
+cp .env.example .env.local
+# Fill in your VITE_FIREBASE_* values in .env.local (gitignored)
 npm run dev
 ```
 
@@ -111,6 +112,16 @@ GOOGLE_APPLICATION_CREDENTIALS=./serviceAccountKey.json node scripts/migrate-leg
 ---
 
 ## Deployment Guide
+
+### GitHub Pages & GitHub Actions Secrets
+Add the following repository secrets in **GitHub → Settings → Secrets and variables → Actions** before running the Pages workflow (`.github/workflows/static.yml`):
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+- Optional secret: `VITE_FIREBASE_VAPID_KEY`, and optional variable: `VITE_FIREBASE_STORAGE_ENABLED`
 
 ### Firebase Hosting
 ```bash

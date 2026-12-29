@@ -11,13 +11,32 @@ import {
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore'
 import { getStorage, connectStorageEmulator, type FirebaseStorage } from 'firebase/storage'
 
+const useEmulator = import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true'
+
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyB_FsUHOgcjypZzifrqiMwffzTd3CuCTkc',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'event-management-211a0.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'event-management-211a0',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'event-management-211a0.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '1069146170650',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:1069146170650:web:909acd42f917a8648878a3',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || (useEmulator ? 'demo-api-key' : ''),
+  authDomain:
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    (useEmulator ? 'demo-openvenue.firebaseapp.com' : ''),
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || (useEmulator ? 'demo-openvenue' : ''),
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    (useEmulator ? 'demo-openvenue.firebasestorage.app' : ''),
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || (useEmulator ? '000000000000' : ''),
+  appId:
+    import.meta.env.VITE_FIREBASE_APP_ID ||
+    (useEmulator ? '1:000000000000:web:demoopenvenue' : ''),
+}
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId,
+)
+
+if (!isFirebaseConfigured) {
+  console.error(
+    'OpenVenue configuration missing: set VITE_FIREBASE_* variables in .env.local (local dev) or GitHub Actions Secrets (deployment).',
+  )
 }
 
 export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig)
@@ -34,7 +53,7 @@ export const isStorageEnabled = import.meta.env.VITE_FIREBASE_STORAGE_ENABLED ==
 export const storage: FirebaseStorage | null = isStorageEnabled ? getStorage(firebaseApp) : null
 
 let emulatorsConnected = false
-if (import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true' && !emulatorsConnected) {
+if (useEmulator && !emulatorsConnected) {
   emulatorsConnected = true
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
