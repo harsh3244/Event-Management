@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { deleteEventByOwner, updateEventFields } from '@/services/events'
 import { subscribeEventCollection } from '@/services/modules'
 import { subscribeEventRegistrations } from '@/services/registrations'
+import { safeImageUrl } from '@/lib/utils'
 import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -411,17 +412,20 @@ export function EventOperationsModulesPage() {
                 <Button type="submit">Add Media</Button>
               </form>
               <div className="grid gap-3 sm:grid-cols-3">
-                {gallery.map((g) => (
-                  <div key={g.id} className="overflow-hidden rounded-lg border">
-                    <img src={g.url} alt={g.caption} className="h-32 w-full object-cover" />
-                    <div className="p-2 text-xs">
-                      <p className="font-medium">{g.caption}</p>
-                      <Badge variant="outline" className="mt-1">
-                        {g.visibility}
-                      </Badge>
+                {gallery.map((g) => {
+                  const imgSrc = safeImageUrl(g.url)
+                  return (
+                    <div key={g.id} className="overflow-hidden rounded-lg border">
+                      {imgSrc && <img src={imgSrc} alt={g.caption} className="h-32 w-full object-cover" />}
+                      <div className="p-2 text-xs">
+                        <p className="font-medium">{g.caption}</p>
+                        <Badge variant="outline" className="mt-1">
+                          {g.visibility}
+                        </Badge>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </CardContent>
           </Card>

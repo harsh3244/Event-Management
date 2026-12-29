@@ -21,6 +21,7 @@ import {
   githubProvider,
   configureAuthPersistence,
 } from '@/lib/firebase'
+import { useAppStore } from '@/store/useAppStore'
 import type { UserProfile } from '@/types'
 
 export type OAuthProviderKey = 'google' | 'github'
@@ -307,12 +308,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await reauthenticateWithPopup(current, reauthProvider)
       await deleteDoc(doc(db, 'users', current.uid)).catch(() => undefined)
       await deleteUser(current)
+      sessionStorage.removeItem(REDIRECT_FLOW_KEY)
+      useAppStore.getState().clearAttendanceQueue()
     } catch (err) {
       throw new Error(mapAuthError(err))
     }
   }, [])
 
   const logout = useCallback(async () => {
+    sessionStorage.removeItem(REDIRECT_FLOW_KEY)
+    useAppStore.getState().clearAttendanceQueue()
     await signOut(auth)
   }, [])
 

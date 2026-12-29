@@ -138,7 +138,8 @@ export function EventAttendancePage() {
   }
 
   const syncOfflineQueue = async () => {
-    const items = pendingAttendance.filter((i) => i.eventId === eventId)
+    if (!user) return
+    const items = pendingAttendance.filter((i) => i.eventId === eventId && i.staffUid === user.uid)
     for (const item of items) {
       try {
         await processAttendanceScan({
@@ -158,7 +159,7 @@ export function EventAttendancePage() {
   const approved = regs.filter((r) => r.status === 'approved')
   const checkedInCount = approved.filter((r) => r.checkedIn).length
   const pct = approved.length > 0 ? Math.round((checkedInCount / approved.length) * 100) : 0
-  const eventQueue = pendingAttendance.filter((i) => i.eventId === eventId)
+  const eventQueue = pendingAttendance.filter((i) => i.eventId === eventId && (!user || i.staffUid === user.uid))
 
   const filteredList = approved.filter((r) => {
     const q = searchQuery.toLowerCase().trim()

@@ -27,7 +27,7 @@ import {
   subscribeEventCollection,
 } from '@/services/modules'
 import { uploadEventAsset } from '@/lib/storage'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, safeImageUrl } from '@/lib/utils'
 import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
 import type {
   EventSession,
@@ -388,11 +388,13 @@ export function EventVenueSlotsPage() {
                       style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
                       className="relative inline-block w-full cursor-crosshair select-none"
                     >
-                      <img
-                        src={activeFloor.imageUrl}
-                        alt={activeFloor.name}
-                        className="w-full rounded-lg object-contain"
-                      />
+                      {safeImageUrl(activeFloor.imageUrl) && (
+                        <img
+                          src={safeImageUrl(activeFloor.imageUrl)}
+                          alt={activeFloor.name}
+                          className="w-full rounded-lg object-contain"
+                        />
+                      )}
                       {floorMarkers.map((m) => (
                         <button
                           key={m.id}

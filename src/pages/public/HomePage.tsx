@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton, EmptyState } from '@/components/ui/feedback'
 import { subscribePublicEvents } from '@/services/events'
 import { EVENT_TYPE_LABELS } from '@/lib/roles'
-import { formatDateShort } from '@/lib/utils'
+import { formatDateShort, safeImageUrl } from '@/lib/utils'
 import type { PublicEventProjection } from '@/types'
 
 function getUrgencyLabel(event: PublicEventProjection): string | null {
@@ -53,13 +53,16 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
       ? Math.min(100, Math.round(((event.registeredCount || 0) / event.capacity) * 100))
       : null
 
+  const safeBanner = safeImageUrl(event.bannerUrl)
+  const safeLogo = safeImageUrl(event.logoUrl)
+
   return (
     <Link to={`/events/${event.slug}`} className="group block h-full">
       <Card className="flex h-full flex-col overflow-hidden border-border/80 transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg">
         <div className="relative h-36 w-full overflow-hidden border-b bg-slate-900">
-          {event.bannerUrl ? (
+          {safeBanner ? (
             <img
-              src={event.bannerUrl}
+              src={safeBanner}
               alt={event.title}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
@@ -93,9 +96,9 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
         <CardContent className="flex flex-1 flex-col justify-between p-4">
           <div>
             <div className="flex items-center gap-2.5">
-              {event.logoUrl ? (
+              {safeLogo ? (
                 <img
-                  src={event.logoUrl}
+                  src={safeLogo}
                   alt={event.orgName}
                   className="h-8 w-8 rounded-lg border object-cover"
                 />

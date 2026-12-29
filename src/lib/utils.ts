@@ -71,6 +71,16 @@ export function safeExternalUrl(url?: string | null): string | undefined {
   return url && isValidHttpsUrl(url) ? url : undefined
 }
 
+const SAFE_RASTER_DATA_URL = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/
+
+export function safeImageUrl(url?: string | null): string | undefined {
+  if (typeof url !== 'string') return undefined
+  const trimmed = url.trim()
+  if (isValidHttpsUrl(trimmed)) return trimmed
+  if (SAFE_RASTER_DATA_URL.test(trimmed)) return trimmed
+  return undefined
+}
+
 export function safeAppPath(value?: string | null): string {
   const fallback = '/participant/dashboard'
   if (typeof value !== 'string' || !/^\/(?!\/)/.test(value) ||

@@ -32,7 +32,7 @@ import {
 } from '@/services/events'
 import { subscribeEventCollection, verifyCertificateById } from '@/services/modules'
 import { EVENT_TYPE_LABELS } from '@/lib/roles'
-import { downloadTextFile, formatDateTime, generateIcsContent, whatsappShareUrl } from '@/lib/utils'
+import { downloadTextFile, formatDateTime, generateIcsContent, safeImageUrl, whatsappShareUrl } from '@/lib/utils'
 import { db } from '@/lib/firebase'
 import { addDoc, collection, doc, getDoc, serverTimestamp } from 'firebase/firestore'
 import type { CertificateRecord, EventSession, OpenVenueEvent, RegistrationRecord } from '@/types'
@@ -149,9 +149,9 @@ export function EventDetailPage() {
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        {event.bannerUrl && (
+        {safeImageUrl(event.bannerUrl) && (
           <img
-            src={event.bannerUrl}
+            src={safeImageUrl(event.bannerUrl)}
             alt={event.title}
             className="mb-6 h-56 w-full rounded-2xl border object-cover sm:h-72"
           />

@@ -1,4 +1,3 @@
-import { safeExternalUrl } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -30,7 +29,7 @@ import {
   subscribeEventCollection,
   submitEventFeedback,
 } from '@/services/modules'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, safeExternalUrl, safeImageUrl } from '@/lib/utils'
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type {
@@ -375,7 +374,9 @@ export function ParticipantMyEventsPage() {
                           {floor.campus} · {floor.building} · {floor.name}
                         </p>
                         <div className="relative overflow-hidden rounded-lg border bg-muted">
-                          <img src={floor.imageUrl} alt={floor.name} className="w-full object-contain" />
+                          {safeImageUrl(floor.imageUrl) && (
+                            <img src={safeImageUrl(floor.imageUrl)} alt={floor.name} className="w-full object-contain" />
+                          )}
                           {floorMarkers.map((m) => (
                             <div
                               key={m.id}
@@ -516,18 +517,21 @@ export function ParticipantMyEventsPage() {
                 {activeEvent.workshop?.resources?.length ? (
                   <div className="space-y-2">
                     <h4 className="text-sm font-semibold">Learning Materials</h4>
-                    {activeEvent.workshop.resources.map((r) => (
-                      <a
-                        key={r.id}
-                        href={safeExternalUrl(r.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between rounded-lg border p-3 text-sm hover:bg-muted/50"
-                      >
-                        <span>{r.title}</span>
-                        <ExternalLink className="h-4 w-4 text-primary" />
-                      </a>
-                    ))}
+                    {activeEvent.workshop.resources.map((r) => {
+                      const href = safeExternalUrl(r.url)
+                      return href ? (
+                        <a
+                          key={r.id}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between rounded-lg border p-3 text-sm hover:bg-muted/50"
+                        >
+                          <span>{r.title}</span>
+                          <ExternalLink className="h-4 w-4 text-primary" />
+                        </a>
+                      ) : null
+                    })}
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">No workshop resources published yet.</p>
@@ -537,12 +541,15 @@ export function ParticipantMyEventsPage() {
                   <div>
                     <h4 className="mb-2 text-sm font-semibold">Event Photos</h4>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {gallery.map((g) => (
-                        <div key={g.id} className="overflow-hidden rounded-lg border">
-                          <img src={g.url} alt={g.caption || 'Event photo'} className="h-28 w-full object-cover" />
-                          {g.caption && <p className="p-2 text-xs">{g.caption}</p>}
-                        </div>
-                      ))}
+                      {gallery.map((g) => {
+                        const imgSrc = safeImageUrl(g.url)
+                        return imgSrc ? (
+                          <div key={g.id} className="overflow-hidden rounded-lg border">
+                            <img src={imgSrc} alt={g.caption || 'Event photo'} className="h-28 w-full object-cover" />
+                            {g.caption && <p className="p-2 text-xs">{g.caption}</p>}
+                          </div>
+                        ) : null
+                      })}
                     </div>
                   </div>
                 )}

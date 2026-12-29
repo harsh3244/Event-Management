@@ -7,6 +7,7 @@ import {
   isValidHttpsUrl,
   safeAppPath,
   safeExternalUrl,
+  safeImageUrl,
   slugify,
 } from '@/lib/utils'
 import { decodeCheckInPayload, encodeCheckInPayload } from '@/lib/qr'
@@ -126,5 +127,13 @@ describe('untrusted navigation', () => {
     for (const value of ['data:text/html,test', 'http://example.org', 'https://trusted.org@evil.test', 'javascript:alert(1)']) {
       expect(safeExternalUrl(value)).toBeUndefined()
     }
+  })
+
+  it('sanitizes image URLs to HTTPS or safe raster base64 only', () => {
+    expect(safeImageUrl('https://cdn.example.org/banner.png')).toBe('https://cdn.example.org/banner.png')
+    expect(safeImageUrl('data:image/jpeg;base64,AQID')).toBe('data:image/jpeg;base64,AQID')
+    expect(safeImageUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBeUndefined()
+    expect(safeImageUrl('http://insecure.example.org/pixel.gif')).toBeUndefined()
+    expect(safeImageUrl('javascript:alert(1)')).toBeUndefined()
   })
 })

@@ -203,21 +203,21 @@ export function EventHackathonWorkshopPage() {
                       </div>
                       <p className="line-clamp-2 text-xs text-muted-foreground">{sub.description}</p>
                       <div className="flex flex-wrap gap-2 pt-1">
-                        {sub.githubUrl && (
+                        {safeExternalUrl(sub.githubUrl) && (
                           <a
                             href={safeExternalUrl(sub.githubUrl)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="text-xs text-primary underline"
                           >
                             GitHub
                           </a>
                         )}
-                        {sub.liveUrl && (
+                        {safeExternalUrl(sub.liveUrl) && (
                           <a
                             href={safeExternalUrl(sub.liveUrl)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="text-xs text-primary underline"
                           >
                             Live Demo
@@ -323,9 +323,11 @@ export function EventHackathonWorkshopPage() {
                 {(event?.workshop?.resources || []).map((r) => (
                   <div key={r.id} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
                     <span>{r.title}</span>
-                    <a href={safeExternalUrl(r.url)} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
-                      Open
-                    </a>
+                    {safeExternalUrl(r.url) && (
+                      <a href={safeExternalUrl(r.url)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline">
+                        Open
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>
