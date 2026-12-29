@@ -1,3 +1,4 @@
+import { safeAppPath } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, CheckCheck } from 'lucide-react'
@@ -87,7 +88,7 @@ export function ParticipantNotificationsPage() {
                     <p className="text-sm text-muted-foreground">{n.body}</p>
                     {n.deepLink && (
                       <Link
-                        to={n.deepLink}
+                        to={safeAppPath(n.deepLink)}
                         onClick={() => user && !n.read && markNotificationRead(user.uid, n.id)}
                         className="inline-block text-xs font-medium text-primary hover:underline"
                       >

@@ -1,3 +1,4 @@
+import { appOrigin } from '@/lib/utils'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -68,22 +69,22 @@ export function EventTeamPage() {
     email: '',
   })
 
+  const canManageTeam = isSuperAdmin || hasEventPermission(member, 'manage')
   useEffect(() => {
     if (!eventId) return
     const u1 = subscribeEventMembers(eventId, setMembers)
     const u3 = subscribeCustomRoles(eventId, setCustomRoles)
     const q = query(collection(db, 'invites'), where('eventId', '==', eventId))
-    const u2 = onSnapshot(q, (snap) => {
+    const u2 = canManageTeam ? onSnapshot(q, (snap) => {
       setInvites(snap.docs.map((d) => d.data() as StaffInvite))
-    })
+    }) : undefined
     return () => {
       u1()
-      u2()
+      u2?.()
       u3()
     }
-  }, [eventId])
+  }, [eventId, canManageTeam])
 
-  const canManageTeam = isSuperAdmin || hasEventPermission(member, 'manage')
 
   const allAvailableRoles = [
     ...DEFAULT_EVENT_ROLES.filter((r) => r.id !== 'owner'),
@@ -105,7 +106,7 @@ export function EventTeamPage() {
         email: inviteForm.email,
         createdBy: user.uid,
       })
-      const link = `${window.location.origin}/invite/${inv.id}`
+      const link = `${appOrigin()}/invite/${inv.id}`
       await navigator.clipboard?.writeText(link).catch(() => undefined)
       toast.success('Single-use invite link created & copied to clipboard!')
       setInviteForm({ roleId: 'attendance_coordinator', department: '', email: '' })
@@ -175,13 +176,13 @@ export function EventTeamPage() {
               </Button>
             </form>
 
-            {invites.length > 0 && (
+            {canManageTeam && invites.length > 0 && (
               <div className="mt-5 space-y-2 border-t pt-4">
                 <p className="text-xs font-semibold uppercase text-muted-foreground">
                   Generated Invites ({invites.length})
                 </p>
                 {invites.map((inv) => {
-                  const url = `${window.location.origin}/invite/${inv.id}`
+                  const url = `${appOrigin()}/invite/${inv.id}`
                   return (
                     <div key={inv.id} className="rounded-lg border p-2.5 text-xs">
                       <div className="flex items-center justify-between">
@@ -409,7 +410,7 @@ export function EventTasksPage() {
     }>(eventId, 'checklists', setChecklists)
     return () => {
       u1()
-      u2()
+      u2?.()
       u3()
     }
   }, [eventId])

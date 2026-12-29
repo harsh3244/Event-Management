@@ -58,13 +58,35 @@ export function formatDateShort(value?: string | null): string {
 }
 
 export function isValidHttpsUrl(url?: string): boolean {
-  if (!url) return false
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url) || /[\\\s]/.test(url)) return false
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password
   } catch {
     return false
   }
+}
+
+export function safeExternalUrl(url?: string | null): string | undefined {
+  return url && isValidHttpsUrl(url) ? url : undefined
+}
+
+export function safeAppPath(value?: string | null): string {
+  const fallback = '/participant/dashboard'
+  if (typeof value !== 'string' || !/^\/(?!\/)/.test(value) ||
+      /[\\\s]|%(?:2f|5c|0d|0a)/i.test(value.split(/[?#]/)[0])) return fallback
+  try {
+    const base = 'https://app.invalid'
+    const parsed = new URL(value, base)
+    if (parsed.origin !== base || parsed.pathname.startsWith('//')) return fallback
+    return parsed.pathname + parsed.search + parsed.hash
+  } catch {
+    return fallback
+  }
+}
+
+export function appOrigin(): string {
+  return window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '')
 }
 
 export function generateIcsContent(params: {
@@ -81,7 +103,7 @@ export function generateIcsContent(params: {
     return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
   }
   const escapeIcs = (str = '') =>
-    str.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')
+    str.replace(/\\/g, '\\\\').replace(/\r\n?|\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')
 
   const start = toIcsDate(params.startAt)
   const end = toIcsDate(params.endAt || params.startAt)
@@ -93,7 +115,7 @@ export function generateIcsContent(params: {
     'PRODID:-//OpenVenue//Event Management//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:${params.uid}@openvenue.app`,
+    `UID:${escapeIcs(params.uid)}@openvenue.app`,
     `DTSTAMP:${now}`,
     `DTSTART:${start}`,
     `DTEND:${end}`,

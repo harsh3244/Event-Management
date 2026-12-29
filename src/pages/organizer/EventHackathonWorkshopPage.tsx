@@ -1,3 +1,4 @@
+import { safeExternalUrl } from '@/lib/utils'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BookOpen, Lock, Plus, Trophy, Unlock, Award } from 'lucide-react'
@@ -204,7 +205,7 @@ export function EventHackathonWorkshopPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         {sub.githubUrl && (
                           <a
-                            href={sub.githubUrl}
+                            href={safeExternalUrl(sub.githubUrl)}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs text-primary underline"
@@ -214,7 +215,7 @@ export function EventHackathonWorkshopPage() {
                         )}
                         {sub.liveUrl && (
                           <a
-                            href={sub.liveUrl}
+                            href={safeExternalUrl(sub.liveUrl)}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs text-primary underline"
@@ -322,7 +323,7 @@ export function EventHackathonWorkshopPage() {
                 {(event?.workshop?.resources || []).map((r) => (
                   <div key={r.id} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
                     <span>{r.title}</span>
-                    <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
+                    <a href={safeExternalUrl(r.url)} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
                       Open
                     </a>
                   </div>

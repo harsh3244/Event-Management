@@ -20,7 +20,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { fetchParticipantRegistrations } from '@/services/registrations'
 import { subscribeUserNotifications, type UserNotification } from '@/services/notifications'
 import { formatDateTime } from '@/lib/utils'
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type { OpenVenueEvent, RegistrationRecord } from '@/types'
 
@@ -42,11 +42,12 @@ export function ParticipantDashboard() {
         setItems(regs)
         const annList: Array<{ id: string; eventTitle: string; title: string; body: string }> = []
         await Promise.all(
-          regs.slice(0, 5).map(async ({ event }) => {
+          regs.slice(0, 5).map(async ({ event, reg }) => {
             try {
               const snap = await getDocs(
                 query(
                   collection(db, 'events', event.id, 'announcements'),
+                  where('audience', 'in', reg.status === 'approved' ? ['all', 'participants'] : ['all']),
                   orderBy('createdAt', 'desc'),
                   limit(3),
                 ),

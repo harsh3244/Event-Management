@@ -1,3 +1,4 @@
+import { safeExternalUrl } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -50,9 +51,17 @@ export function EventDetailPage() {
 
   useEffect(() => {
     if (!slug) return
+    let active = true
+    setLoading(true)
+    setEvent(null)
+    setMyReg(null)
+    setMeetingLink(null)
+    setBookmarked(false)
+    setSessions([])
     let unsubSessions: (() => void) | null = null
     fetchEventBySlugOrId(slug)
       .then(async (ev) => {
+        if (!active) return
         setEvent(ev)
         setLoading(false)
         if (!ev) return
@@ -62,15 +71,17 @@ export function EventDetailPage() {
             getDoc(doc(db, 'events', ev.id, 'registrations', user.uid)),
             getDoc(doc(db, 'users', user.uid, 'bookmarks', ev.id)),
           ])
+          if (!active) return
           if (regSnap.exists()) setMyReg(regSnap.data() as RegistrationRecord)
           setBookmarked(bmSnap.exists())
           const link = await fetchPrivateMeetingLink(ev.id)
-          setMeetingLink(link)
+          if (active) setMeetingLink(link)
         }
       })
-      .catch(() => setLoading(false))
+      .catch(() => { if (active) setLoading(false) })
 
     return () => {
+      active = false
       if (unsubSessions) unsubSessions()
     }
   }, [slug, user])
@@ -315,7 +326,7 @@ export function EventDetailPage() {
                       )}
                       {event.mapsUrl && (
                         <a
-                          href={event.mapsUrl}
+                          href={safeExternalUrl(event.mapsUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
@@ -349,7 +360,7 @@ export function EventDetailPage() {
                       Private Meeting Link (Unlocked)
                     </p>
                     <a
-                      href={meetingLink}
+                      href={safeExternalUrl(meetingLink)}
                       target="_blank"
                       rel="noreferrer"
                       className="mt-1 block truncate underline"
@@ -375,8 +386,8 @@ export function EventDetailPage() {
                   <Link
                     to={
                       user
-                        ? `/events/${event.slug}/register`
-                        : `/login?redirect=${encodeURIComponent(`/events/${event.slug}/register`)}`
+                        ? `/events/${encodeURIComponent(event.id)}/register`
+                        : `/login?redirect=${encodeURIComponent(`/events/${encodeURIComponent(event.id)}/register`)}`
                     }
                     className="block"
                   >

@@ -3,20 +3,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isSuperAdmin() {
-      return isSignedIn() &&
-        'superAdmin' in request.auth.token &&
-        request.auth.token.superAdmin == true;
-    }
-
-    function isNotSuspended() {
-      return isSignedIn() && (
+      return request.auth != null && (
         !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspended', false) != true
       );
+    }
+
+    function isSuperAdmin() {
+      return request.auth != null && request.auth.token.get('superAdmin', false) == true && isSignedIn();
     }
 
     function memberDoc(eventId, uid) {
@@ -40,7 +34,7 @@ service cloud.firestore {
       return isSuperAdmin() || (
         isEventMember(eventId) && (
           get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner' ||
-          get(memberDoc(eventId, request.auth.uid)).data.permissions[perm] == true
+          get(memberDoc(eventId, request.auth.uid)).data.permissions.get(perm, false) == true
         )
       );
     }
@@ -64,7 +58,7 @@ service cloud.firestore {
 
     // Users & personal subcollections
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow read: if request.auth != null && (request.auth.uid == uid || isSuperAdmin());
       allow create: if isSignedIn() &&
         request.auth.uid == uid &&
         !('superAdmin' in request.resource.data) &&
@@ -82,7 +76,9 @@ service cloud.firestore {
         allow create: if isSignedIn() && (
           request.auth.uid == uid ||
           isSuperAdmin() ||
-          (request.resource.data.eventId is string && isEventMember(request.resource.data.eventId))
+          (request.resource.data.eventId is string && isEventMember(request.resource.data.eventId) &&
+            (exists(/databases/$(database)/documents/events/$(request.resource.data.eventId)/registrations/$(uid)) ||
+              exists(memberDoc(request.resource.data.eventId, uid))))
         );
         allow update: if isSignedIn() && request.auth.uid == uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
@@ -105,7 +101,7 @@ service cloud.firestore {
     // Organizations
     match /organizations/{orgId} {
       allow read: if true;
-      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update, delete: if isOrgAdmin(orgId) || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
 
       match /members/{uid} {
@@ -113,49 +109,126 @@ service cloud.firestore {
         allow create: if isOrgAdmin(orgId) || (
           isSignedIn() &&
           request.auth.uid == uid &&
-          get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+          getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
         );
         allow update, delete: if isOrgAdmin(orgId);
       }
     }
 
-    // Public discovery projection
-    match /publicEvents/{eventId} {
-      allow read: if (
-        resource.data.get('visibility', 'public') == 'public' &&
-        resource.data.get('status', 'draft') != 'draft' &&
-        resource.data.get('moderatedHidden', false) != true
-      ) || isEventMember(eventId) || isSuperAdmin();
-      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || isSuperAdmin();
-      allow delete: if (isEventMember(eventId) && get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner') || isSuperAdmin();
+    function eventPath(id) {
+      return /databases/$(database)/documents/events/$(id);
     }
 
-    // Invites
+    function registration(id) {
+      return /databases/$(database)/documents/events/$(id)/registrations/$(request.auth.uid);
+    }
+
+    function counter(id) {
+      return /databases/$(database)/documents/events/$(id)/counters/registration;
+    }
+
+    function published(data) {
+      return data.status in ['published', 'paused', 'completed', 'cancelled'] &&
+        data.get('moderatedHidden', false) == false && data.visibility in ['public', 'unlisted'];
+    }
+
+    function canReadContent(id) {
+      return published(get(eventPath(id)).data) || isApprovedRegistrant(id) || isEventMember(id) || isSuperAdmin();
+    }
+
+    function creatingEvent(id) {
+      return isSignedIn() && !exists(eventPath(id)) && getAfter(eventPath(id)).data.ownerUid == request.auth.uid;
+    }
+
+    function manages(id) {
+      return isSuperAdmin() || (isEventMember(id) &&
+        (get(memberDoc(id, request.auth.uid)).data.roleId in ['owner', 'co_organizer', 'event_manager'] ||
+          get(memberDoc(id, request.auth.uid)).data.permissions.get('manage', false) == true));
+    }
+
+    function cleanFlags(data) {
+      return data.get('featured', false) == false && data.get('moderatedHidden', false) == false;
+    }
+
+    function eventEdit(id) {
+      return isSuperAdmin() || (manages(id) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id', 'ownerUid', 'featured', 'moderatedHidden']));
+    }
+
+    // Participants can only mirror the authoritative, transactionally updated counts.
+    function mirrorCounts(id, projection) {
+      let after = getAfter(counter(id)).data;
+      let data = request.resource.data;
+      let keys = data.diff(resource.data).affectedKeys();
+      return isSignedIn() && after.updatedAt == request.time && data.updatedAt == request.time &&
+        data.registeredCount == after.approvedCount &&
+        (projection ? keys.hasOnly(['registeredCount', 'updatedAt']) :
+          (keys.hasOnly(['registeredCount', 'approvedCount', 'waitlistCount', 'updatedAt']) &&
+           data.approvedCount == after.approvedCount && data.waitlistCount == after.waitlistCount));
+    }
+
+    function projectionMatches(ev, projection) {
+      return projection.visibility == ev.visibility && projection.status == ev.status &&
+        projection.moderatedHidden == ev.get('moderatedHidden', false);
+    }
+
+    match /publicEvents/{eventId} {
+      allow read: if (resource.data.visibility == 'public' && resource.data.moderatedHidden == false &&
+        resource.data.status in ['published', 'paused', 'completed', 'cancelled']) ||
+        isSuperAdmin() || isEventMember(eventId);
+      allow create: if isSignedIn() && request.resource.data.id == eventId &&
+        request.resource.data.ownerUid == request.auth.uid && cleanFlags(request.resource.data) &&
+        getAfter(eventPath(eventId)).data.ownerUid == request.auth.uid &&
+        projectionMatches(getAfter(eventPath(eventId)).data, request.resource.data);
+      allow update: if (eventEdit(eventId) && projectionMatches(getAfter(eventPath(eventId)).data, request.resource.data))
+        || mirrorCounts(eventId, true);
+      allow delete: if (isSignedIn() && resource.data.ownerUid == request.auth.uid) || isSuperAdmin();
+    }
+
+    function usableInvite(inv) {
+      return inv.revoked == false && inv.usedBy == null && inv.roleId != 'owner' &&
+        inv.createdAt + duration.value(72, 'h') > request.time &&
+        (inv.get('email', '') == '' || (request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.email.lower() == inv.email));
+    }
+
+    function acceptsInvite(id, member) {
+      let path = /databases/$(database)/documents/invites/$(member.inviteId);
+      let inv = get(path).data;
+      return inv.eventId == id && usableInvite(inv) && getAfter(path).data.usedBy == request.auth.uid &&
+        member.active == true && member.roleId == inv.roleId && member.roleName == inv.roleName &&
+        member.permissions == inv.permissions && member.get('department', '') == inv.get('department', '') &&
+        member.get('email', '') == request.auth.token.get('email', '').lower();
+    }
+
     match /invites/{inviteId} {
-      allow get: if isSignedIn();
-      allow list: if isSuperAdmin() || (isSignedIn() && (resource.data.createdBy == request.auth.uid || isEventOwnerOrManager(resource.data.eventId)));
-      allow create: if isSignedIn() && (hasEventPerm(request.resource.data.eventId, 'manage') || isEventOwnerOrManager(request.resource.data.eventId));
+      allow get: if isSignedIn() && (resource.data.get('email', '') == '' ||
+        (request.auth.token.get('email_verified', false) == true && request.auth.token.email.lower() == resource.data.email) ||
+        manages(resource.data.eventId));
+      allow list: if manages(resource.data.eventId);
+      allow create: if manages(request.resource.data.eventId) && request.resource.data.id == inviteId &&
+        request.resource.data.roleId != 'owner' && request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time && request.resource.data.revoked == false &&
+        request.resource.data.usedBy == null;
       allow update: if isSignedIn() && (
-        hasEventPerm(resource.data.eventId, 'manage') ||
-        isEventOwnerOrManager(resource.data.eventId) ||
-        (
-          resource.data.revoked != true &&
-          resource.data.usedBy == null &&
-          request.resource.data.usedBy == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
-        )
+        (manages(resource.data.eventId) && request.resource.data.revoked == true &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'revokedAt'])) ||
+        (usableInvite(resource.data) && request.resource.data.usedBy == request.auth.uid &&
+         request.resource.data.usedAt == request.time &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt']) &&
+         getAfter(memberDoc(resource.data.eventId, request.auth.uid)).data.inviteId == inviteId)
       );
-      allow delete: if isSignedIn() && (hasEventPerm(resource.data.eventId, 'manage') || isEventOwnerOrManager(resource.data.eventId) || isSuperAdmin());
+      allow delete: if manages(resource.data.eventId);
     }
 
     // Public certificate verification
     match /certificateVerification/{verificationId} {
       allow get: if true;
       allow list: if isSuperAdmin();
-      allow create, update: if isSignedIn() && (
+      allow create, update: if isSignedIn() &&
+        (resource == null || resource.data.eventId == request.resource.data.eventId) && (
         hasEventPerm(request.resource.data.eventId, 'manage') ||
-        hasEventPerm(request.resource.data.eventId, 'create') ||
+        hasEventPerm(request.resource.data.eventId, 'approve') ||
         isEventOwnerOrManager(request.resource.data.eventId)
       );
       allow delete: if isSuperAdmin();
@@ -168,7 +241,7 @@ service cloud.firestore {
     }
 
     match /abuseReports/{reportId} {
-      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.reporterUid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.reporterUid == request.auth.uid;
       allow read, update, delete: if isSuperAdmin();
     }
 
@@ -179,55 +252,64 @@ service cloud.firestore {
 
     // Multi-tenant Event Documents & Subcollections
     match /events/{eventId} {
-      allow read: if isEventMember(eventId) || isSuperAdmin() || (
-        isSignedIn() && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
-      ) || (
-        resource.data.get('visibility', 'public') != 'private' &&
-        resource.data.get('status', 'draft') != 'draft' &&
-        resource.data.get('moderatedHidden', false) != true
-      );
-      allow create: if isSignedIn() && isNotSuspended() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || isSuperAdmin();
-      allow delete: if (isEventMember(eventId) && get(memberDoc(eventId, request.auth.uid)).data.roleId == 'owner') || isSuperAdmin();
+      allow get: if published(resource.data) || isEventMember(eventId) || isSuperAdmin() || isApprovedRegistrant(eventId);
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      // Firestore keeps subcollections after deleting the parent. Never adopt an old event ID.
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.id == eventId && cleanFlags(request.resource.data) && !exists(counter(eventId));
+      allow update: if (eventEdit(eventId) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['visibility', 'status', 'moderatedHidden']) ||
+        projectionMatches(request.resource.data, getAfter(/databases/$(database)/documents/publicEvents/$(eventId)).data)
+      )) || mirrorCounts(eventId, false) ||
+        (hasEventPerm(eventId, 'approve') &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedInCount', 'updatedAt']) &&
+          request.resource.data.checkedInCount == getAfter(counter(eventId)).data.checkedInCount);
+      allow delete: if ((isSignedIn() && resource.data.ownerUid == request.auth.uid) || isSuperAdmin()) &&
+        !existsAfter(/databases/$(database)/documents/publicEvents/$(eventId));
 
       match /privateConfig/{docId} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || isApprovedRegistrant(eventId);
-        allow write: if isEventOwnerOrManager(eventId) || hasEventPerm(eventId, 'edit');
+        allow write: if creatingEvent(eventId) || manages(eventId);
+      }
+
+      // Both sides of a seat change must be committed together.
+      function validTransition(before, after) {
+        let path = registration(eventId);
+        let old = exists(path) ? get(path).data.status : 'none';
+        let next = getAfter(path).data.status;
+        let joining = old in ['none', 'rejected', 'cancelled'] && next in ['approved', 'pending', 'waitlisted'];
+        let leaving = old in ['approved', 'pending', 'waitlisted'] && next == 'cancelled';
+        return (joining || leaving) && after.updatedAt == request.time &&
+          after.nextSeq == before.nextSeq + (joining ? 1 : 0) &&
+          after.approvedCount == before.approvedCount + (next == 'approved' ? 1 : 0) - (old == 'approved' ? 1 : 0) &&
+          after.waitlistCount == before.waitlistCount + (next == 'waitlisted' ? 1 : 0) - (old == 'waitlisted' ? 1 : 0) &&
+          after.approvedCount >= 0 && after.waitlistCount >= 0;
       }
 
       match /counters/{counterId} {
-        allow read: if isSignedIn();
-        allow create: if isEventOwnerOrManager(eventId) || (
-          isSignedIn() && get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid
-        );
-        allow update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
-          isSignedIn() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'updatedAt']) &&
-          request.resource.data.get('nextSeq', 0) >= resource.data.get('nextSeq', 0) &&
-          request.resource.data.get('approvedCount', 0) >= 0 &&
-          request.resource.data.get('waitlistCount', 0) >= 0
-        );
+        allow read: if isSignedIn() && canReadContent(eventId);
+        allow create: if creatingEvent(eventId) || manages(eventId);
+        allow update: if manages(eventId) || (counterId == 'registration' && isSignedIn() && (
+          (hasEventPerm(eventId, 'approve') && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'checkedInCount', 'updatedAt'])) ||
+          (request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'updatedAt']) &&
+            validTransition(resource.data, request.resource.data))
+        ));
         allow delete: if isSuperAdmin();
       }
 
       match /members/{uid} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && request.auth.uid == uid);
-        allow create: if (
-          isSignedIn() &&
-          request.auth.uid == uid &&
-          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid &&
-          request.resource.data.roleId == 'owner'
-        ) || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
-          isSignedIn() &&
-          request.auth.uid == uid &&
-          request.resource.data.inviteId is string &&
-          exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)) &&
-          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.eventId == eventId &&
-          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.get('revoked', false) != true &&
-          get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.get('usedBy', null) == null &&
-          request.resource.data.roleId == get(/databases/$(database)/documents/invites/$(request.resource.data.inviteId)).data.roleId
+        allow create: if isSignedIn() && request.resource.data.uid == uid && (
+          (uid == request.auth.uid && request.resource.data.roleId == 'owner' &&
+            getAfter(eventPath(eventId)).data.ownerUid == uid) ||
+          (request.resource.data.roleId != 'owner' && (manages(eventId) ||
+            (uid == request.auth.uid && acceptsInvite(eventId, request.resource.data))))
         );
-        allow update, delete: if hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+        allow update: if manages(eventId) && resource.data.roleId != 'owner' &&
+          request.resource.data.roleId != 'owner' && request.resource.data.uid == uid;
+        allow delete: if manages(eventId) && resource.data.roleId != 'owner';
       }
 
       match /customRoles/{roleId} {
@@ -235,98 +317,186 @@ service cloud.firestore {
         allow write: if hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
       }
 
+      function registrationStaff() {
+        return isSuperAdmin() || (isEventMember(eventId) &&
+          (get(memberDoc(eventId, request.auth.uid)).data.roleId in ['owner', 'co_organizer', 'event_manager'] ||
+           get(memberDoc(eventId, request.auth.uid)).data.permissions.get('manage', false) == true ||
+           get(memberDoc(eventId, request.auth.uid)).data.permissions.get('approve', false) == true));
+      }
+
+      function validSignup(data) {
+        let ev = get(eventPath(eventId)).data;
+        let before = get(counter(eventId)).data;
+        let full = ev.capacity > 0 && before.approvedCount >= ev.capacity;
+        let qr = /databases/$(database)/documents/events/$(eventId)/qrTokens/$(data.qrToken);
+        return published(ev) && ev.status == 'published' && data.checkedIn == false &&
+          data.feePaid == ev.isFree && data.source == 'self' &&
+          data.createdAt == request.time && data.updatedAt == request.time &&
+          data.keys().hasOnly(['id', 'uid', 'registrationId', 'name', 'email', 'mobile', 'college',
+            'department', 'year', 'enrollmentNo', 'answers', 'source', 'feePaid', 'checkedIn',
+            'status', 'qrToken', 'createdAt', 'updatedAt']) &&
+          data.id == request.auth.uid && data.uid == request.auth.uid &&
+          data.qrToken.matches('[a-zA-Z0-9]{28}') && !exists(qr) && getAfter(qr).data.uid == request.auth.uid &&
+          data.registrationId.matches('OV-[0-9]{4}-[0-9]{6,}') &&
+          int(data.registrationId.split('-')[2]) == before.nextSeq + 1 &&
+          (full ? (ev.waitlistEnabled == true && data.status == 'waitlisted') :
+            (ev.approvalMode == 'manual' ? data.status == 'pending' :
+             ev.approvalMode == 'auto' && data.status == 'approved')) &&
+          validTransition(before, getAfter(counter(eventId)).data);
+      }
+
+      function selfAssignment(data, changed) {
+        return resource.data.status == 'approved' && (
+          (changed.hasOnly(['teamId', 'teamName', 'teamCode']) && resource.data.get('teamId', '') == '' &&
+            request.auth.uid in getAfter(/databases/$(database)/documents/events/$(eventId)/teams/$(data.teamId)).data.memberUids) ||
+          (changed.hasOnly(['slotId', 'slotName', 'updatedAt']) && validSlotChange(data))
+        );
+      }
+
+      function slotPath(id) {
+        return /databases/$(database)/documents/events/$(eventId)/slots/$(id);
+      }
+
+      function validSlotChange(data) {
+        let old = resource.data.get('slotId', '');
+        let next = get(slotPath(data.slotId)).data;
+        return data.slotId != old && next.allowSelfSelect == true && data.slotName == next.name &&
+          getAfter(slotPath(data.slotId)).data.assignedCount == next.assignedCount + 1 &&
+          (old == '' || getAfter(slotPath(old)).data.assignedCount == get(slotPath(old)).data.assignedCount - 1);
+      }
+
       match /registrations/{regId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || (
-          isSignedIn() && (regId == request.auth.uid || resource.data.uid == request.auth.uid)
-        );
-        allow create: if (
-          isSignedIn() &&
-          isNotSuspended() &&
-          regId == request.auth.uid &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.checkedIn == false &&
-          request.resource.data.status in ['pending', 'approved', 'waitlisted']
-        ) || hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
-        allow update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
-          isSignedIn() &&
-          resource.data.uid == request.auth.uid &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'checkedIn', 'checkedInAt', 'checkedOutAt', 'qrToken', 'registrationId', 'uid', 'feePaid'
-          ]) &&
-          (
-            request.resource.data.status == resource.data.status ||
-            request.resource.data.status == 'cancelled'
-          )
-        );
-        allow delete: if hasEventPerm(eventId, 'delete') || isEventOwnerOrManager(eventId);
+        allow read: if registrationStaff() || (isSignedIn() && regId == request.auth.uid);
+        allow create: if registrationStaff() ||
+          (isSignedIn() && regId == request.auth.uid && validSignup(request.resource.data));
+        allow update: if registrationStaff() || (isSignedIn() && regId == request.auth.uid &&
+          resource.data.uid == request.auth.uid && (
+            (resource.data.status in ['rejected', 'cancelled'] && validSignup(request.resource.data)) ||
+            (request.resource.data.status == 'cancelled' && resource.data.checkedIn == false &&
+              request.resource.data.updatedBy == request.auth.uid &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedBy', 'updatedAt']) &&
+              validTransition(get(counter(eventId)).data, getAfter(counter(eventId)).data)) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+              ['mobile', 'college', 'department', 'year', 'enrollmentNo', 'updatedAt']) ||
+            selfAssignment(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
+          ));
+        allow delete: if manages(eventId);
       }
 
       match /qrTokens/{qrToken} {
-        allow get: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-        allow list: if hasEventPerm(eventId, 'view') || isEventOwnerOrManager(eventId);
-        allow create: if (
-          isSignedIn() &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.active == true
-        ) || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
-        allow update, delete: if hasEventPerm(eventId, 'manage') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
+        allow get: if registrationStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow list: if registrationStaff();
+        allow create: if registrationStaff() || (
+          isSignedIn() && request.resource.data.uid == request.auth.uid &&
+          request.resource.data.regId == request.auth.uid && request.resource.data.active == true &&
+          getAfter(registration(eventId)).data.qrToken == qrToken &&
+          getAfter(registration(eventId)).data.registrationId == request.resource.data.registrationId
+        );
+        allow update, delete: if registrationStaff();
       }
 
       match /registrationForms/{formId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
-        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+        allow read: if canReadContent(eventId);
+        allow write: if creatingEvent(eventId) || hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 
       match /sessions/{sessionId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
-        allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
+        allow read: if canReadContent(eventId);
+        allow write: if creatingEvent(eventId) || hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 
       match /slots/{slotId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow read: if canReadContent(eventId);
         allow create, delete: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
         allow update: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
           isApprovedRegistrant(eventId) &&
-          resource.data.allowSelfSelect == true &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedCount', 'updatedAt'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedCount', 'updatedAt']) &&
+          ((resource.data.allowSelfSelect == true &&
+            get(registration(eventId)).data.get('slotId', '') != slotId &&
+            getAfter(registration(eventId)).data.slotId == slotId &&
+            request.resource.data.assignedCount == resource.data.assignedCount + 1 &&
+            (resource.data.capacity == 0 || request.resource.data.assignedCount <= resource.data.capacity)) ||
+           (get(registration(eventId)).data.slotId == slotId &&
+            getAfter(registration(eventId)).data.slotId != slotId &&
+            request.resource.data.assignedCount == resource.data.assignedCount - 1 &&
+            request.resource.data.assignedCount >= 0))
         );
       }
 
       match /attendance/{attendanceId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-        allow create, update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
+        allow read: if registrationStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+        allow create, update: if registrationStaff();
         allow delete: if hasEventPerm(eventId, 'delete') || isEventOwnerOrManager(eventId);
       }
 
+      function teamAfter(id) {
+        return getAfter(/databases/$(database)/documents/events/$(eventId)/teams/$(id)).data;
+      }
+
+      match /teamCodes/{code} {
+        allow get: if isApprovedRegistrant(eventId) || manages(eventId);
+        allow create: if isApprovedRegistrant(eventId) &&
+          request.resource.data.keys().hasOnly(['teamId', 'name']) &&
+          teamAfter(request.resource.data.teamId).leaderUid == request.auth.uid &&
+          teamAfter(request.resource.data.teamId).inviteCode == code &&
+          teamAfter(request.resource.data.teamId).name == request.resource.data.name;
+        allow delete: if manages(eventId);
+      }
+
+      match /teamDirectory/{teamId} {
+        allow read: if isApprovedRegistrant(eventId) || manages(eventId);
+        allow create: if isApprovedRegistrant(eventId) &&
+          request.resource.data.keys().hasOnly(['name', 'track']) &&
+          teamAfter(teamId).leaderUid == request.auth.uid && teamAfter(teamId).lookingForTeammates == true;
+        allow delete: if manages(eventId);
+      }
+
       match /teams/{teamId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || isApprovedRegistrant(eventId);
+        allow read: if isEventMember(eventId) || isSuperAdmin() ||
+          (isApprovedRegistrant(eventId) && request.auth.uid in resource.data.memberUids);
         allow create: if isEventOwnerOrManager(eventId) || (
-          isApprovedRegistrant(eventId) && request.resource.data.leaderUid == request.auth.uid
+          isApprovedRegistrant(eventId) && request.resource.data.leaderUid == request.auth.uid &&
+          get(registration(eventId)).data.get('teamId', '') == '' &&
+          getAfter(registration(eventId)).data.teamId == teamId &&
+          request.resource.data.memberUids == [request.auth.uid] && request.resource.data.members.size() == 1 &&
+          request.resource.data.members[0].uid == request.auth.uid
         );
-        allow update: if isEventOwnerOrManager(eventId) || (
-          isApprovedRegistrant(eventId) && (
-            resource.data.leaderUid == request.auth.uid ||
-            request.auth.uid in resource.data.memberUids ||
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'joinRequests', 'updatedAt'])
-          )
+        allow update: if manages(eventId) || (
+          isApprovedRegistrant(eventId) && !(request.auth.uid in resource.data.memberUids) &&
+          get(registration(eventId)).data.get('teamId', '') == '' &&
+          getAfter(registration(eventId)).data.teamId == teamId &&
+          getAfter(registration(eventId)).data.teamCode == resource.data.inviteCode &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt']) &&
+          request.resource.data.memberUids == resource.data.memberUids.concat([request.auth.uid]) &&
+          request.resource.data.memberUids.size() <= get(eventPath(eventId)).data.get('maxTeamSize', 4) &&
+          request.resource.data.members.size() == resource.data.members.size() + 1 &&
+          request.resource.data.members[resource.data.members.size()].uid == request.auth.uid &&
+          request.resource.data.members[resource.data.members.size()].role == 'Member' &&
+          request.resource.data.members == resource.data.members.concat([request.resource.data.members[resource.data.members.size()]])
         );
-        allow delete: if isEventOwnerOrManager(eventId) || (isSignedIn() && resource.data.leaderUid == request.auth.uid);
+        allow delete: if manages(eventId);
       }
 
       match /submissions/{subId} {
+        allow get: if isApprovedRegistrant(eventId) &&
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(subId)).data.memberUids;
         allow read: if isEventMember(eventId) || isSuperAdmin() || (
           isSignedIn() &&
           exists(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)) &&
           request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)).data.memberUids
-        ) || get(/databases/$(database)/documents/events/$(eventId)).data.hackathon.resultsPublished == true;
+        ) || (canReadContent(eventId) && get(eventPath(eventId)).data.hackathon.resultsPublished == true);
         allow create: if isEventOwnerOrManager(eventId) || (
           isApprovedRegistrant(eventId) &&
+          subId == request.resource.data.teamId &&
+          get(eventPath(eventId)).data.hackathon.submissionsLocked == false &&
           exists(/databases/$(database)/documents/events/$(eventId)/teams/$(request.resource.data.teamId)) &&
           request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(request.resource.data.teamId)).data.memberUids
         );
         allow update: if isEventOwnerOrManager(eventId) || (
           isApprovedRegistrant(eventId) &&
-          resource.data.locked != true &&
+          resource.data.get('locked', false) != true &&
+          request.resource.data.teamId == resource.data.teamId &&
+          get(eventPath(eventId)).data.hackathon.submissionsLocked == false &&
           exists(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)) &&
           request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)/teams/$(resource.data.teamId)).data.memberUids
         );
@@ -352,7 +522,7 @@ service cloud.firestore {
       }
 
       match /leaderboard/{entryId} {
-        allow read: if isEventOwnerOrManager(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.hackathon.resultsPublished == true;
+        allow read: if isEventOwnerOrManager(eventId) || isSuperAdmin() || (canReadContent(eventId) && get(eventPath(eventId)).data.hackathon.resultsPublished == true);
         allow write: if isEventOwnerOrManager(eventId) || hasEventPerm(eventId, 'manage');
       }
 
@@ -369,10 +539,8 @@ service cloud.firestore {
 
       match /announcements/{annId} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || (
-          resource.data.audience != 'staff' && (
-            isApprovedRegistrant(eventId) ||
-            get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft'
-          )
+          (resource.data.audience == 'all' && canReadContent(eventId)) ||
+          (resource.data.audience == 'participants' && isApprovedRegistrant(eventId))
         );
         allow write: if hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
       }
@@ -387,7 +555,7 @@ service cloud.firestore {
         ) || isSuperAdmin() || (
           isSignedIn() && resource.data.scope == 'participant' && resource.data.createdByUid == request.auth.uid
         );
-        allow create: if isSignedIn() && isNotSuspended() &&
+        allow create: if isSignedIn() &&
           request.resource.data.createdByUid == request.auth.uid && (
             request.resource.data.scope == 'participant' || isEventMember(eventId)
           );
@@ -404,29 +572,29 @@ service cloud.firestore {
       }
 
       match /venues/{venueId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow read: if canReadContent(eventId);
         allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 
       match /floors/{floorId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow read: if canReadContent(eventId);
         allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 
       match /markers/{markerId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow read: if canReadContent(eventId);
         allow write: if hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 
       match /feedback/{feedbackId} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-        allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid && feedbackId == request.auth.uid;
+        allow create, update: if isApprovedRegistrant(eventId) && request.resource.data.uid == request.auth.uid && feedbackId == request.auth.uid;
         allow delete: if isEventOwnerOrManager(eventId);
       }
 
       match /certificates/{certId} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-        allow write: if hasEventPerm(eventId, 'manage') || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
+        allow write: if registrationStaff();
       }
 
       match /expenses/{expenseId} {
@@ -435,7 +603,7 @@ service cloud.firestore {
       }
 
       match /sponsors/{sponsorId} {
-        allow read: if isEventMember(eventId) || isSuperAdmin() || get(/databases/$(database)/documents/events/$(eventId)).data.status != 'draft';
+        allow read: if canReadContent(eventId);
         allow write: if hasEventPerm(eventId, 'edit') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId);
       }
 
@@ -456,8 +624,8 @@ service cloud.firestore {
 
       match /gallery/{itemId} {
         allow read: if isEventMember(eventId) || isSuperAdmin() || (
-          resource.data.visibility == 'public' && resource.data.moderated != false
-        ) || (resource.data.visibility == 'participants' && isApprovedRegistrant(eventId));
+          canReadContent(eventId) && resource.data.visibility == 'public' && resource.data.moderated == true
+        ) || (resource.data.visibility == 'participants' && resource.data.moderated == true && isApprovedRegistrant(eventId));
         allow write: if hasEventPerm(eventId, 'create') || hasEventPerm(eventId, 'edit') || isEventOwnerOrManager(eventId);
       }
 

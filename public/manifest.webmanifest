@@ -2,14 +2,14 @@
   "name": "OpenVenue — One platform. Every event.",
   "short_name": "OpenVenue",
   "description": "Universal open-source event management platform for hackathons, workshops, conferences, and campus festivals.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#2563eb",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

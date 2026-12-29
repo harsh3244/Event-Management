@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import {
   onAuthStateChanged,
@@ -80,6 +81,7 @@ export function mapAuthError(err: unknown): string {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -163,24 +165,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [handleOAuthUser])
 
   useEffect(() => {
+    let generation = 0
     let unsubProfile: (() => void) | null = null
     const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      const current = ++generation
       if (unsubProfile) {
         unsubProfile()
         unsubProfile = null
       }
+      queryClient.clear()
+      setProfile(null)
+      setIsSuperAdmin(false)
+      setLoading(true)
       setUser(firebaseUser)
       if (!firebaseUser) {
-        setProfile(null)
-        setIsSuperAdmin(false)
         setLoading(false)
         return
       }
 
       try {
         const tokenResult = await firebaseUser.getIdTokenResult()
-        setIsSuperAdmin(Boolean(tokenResult.claims.superAdmin))
+        if (current !== generation) return
+        setIsSuperAdmin(tokenResult.claims.superAdmin === true)
       } catch {
+        if (current !== generation) return
         setIsSuperAdmin(false)
       }
 
@@ -188,8 +196,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubProfile = onSnapshot(
         userRef,
         (snap) => {
+          if (current !== generation) return
           if (snap.exists()) {
-            setProfile({ uid: firebaseUser.uid, ...(snap.data() as Omit<UserProfile, 'uid'>) })
+            setProfile({ ...(snap.data() as Omit<UserProfile, 'uid'>), uid: firebaseUser.uid })
           } else {
             // Do not auto-create account doc here; signup flow creates users/{uid}
             setProfile(null)
@@ -197,16 +206,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setLoading(false)
         },
         () => {
+          if (current !== generation) return
+          setProfile(null)
           setLoading(false)
         },
       )
     })
 
     return () => {
+      ++generation
       unsubAuth()
       if (unsubProfile) unsubProfile()
     }
-  }, [])
+  }, [queryClient])
 
   const runProviderFlow = useCallback(
     async (

@@ -5,6 +5,8 @@ import {
   generateIcsContent,
   generateSecureToken,
   isValidHttpsUrl,
+  safeAppPath,
+  safeExternalUrl,
   slugify,
 } from '@/lib/utils'
 import { decodeCheckInPayload, encodeCheckInPayload } from '@/lib/qr'
@@ -108,5 +110,21 @@ describe('RBAC Role & Permission Resolution', () => {
     expect(hasEventPermission(member, 'approve')).toBe(true)
     expect(hasEventPermission(member, 'manage')).toBe(false)
     expect(hasEventPermission({ ...member, active: false }, 'approve')).toBe(false)
+  })
+})
+
+describe('untrusted navigation', () => {
+  it('keeps local routes and rejects redirects outside the app', () => {
+    expect(safeAppPath('/events/robotics/register?team=one')).toBe('/events/robotics/register?team=one')
+    for (const value of ['//evil.test', '/\\evil.test', '/%2fevil.test', 'https://evil.test', '/..//evil.test', 'javascript:alert(1)']) {
+      expect(safeAppPath(value)).toBe('/participant/dashboard')
+    }
+  })
+
+  it('only links to HTTPS destinations without embedded credentials', () => {
+    expect(safeExternalUrl('https://meet.example.org/room')).toBe('https://meet.example.org/room')
+    for (const value of ['data:text/html,test', 'http://example.org', 'https://trusted.org@evil.test', 'javascript:alert(1)']) {
+      expect(safeExternalUrl(value)).toBeUndefined()
+    }
   })
 })

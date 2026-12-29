@@ -1,3 +1,4 @@
+import { safeAppPath } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -159,7 +160,7 @@ export function LoginPage() {
   const { loginWithProvider, user, profile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const redirect = searchParams.get('redirect') || '/participant/dashboard'
+  const redirect = safeAppPath(searchParams.get('redirect'))
 
   const [rememberMe, setRememberMe] = useState(true)
   const [busyProvider, setBusyProvider] = useState<OAuthProviderKey | null>(null)
@@ -297,7 +298,7 @@ export function SignupPage() {
   const { createAccountWithProvider, user, profile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const redirect = searchParams.get('redirect') || '/participant/dashboard'
+  const redirect = safeAppPath(searchParams.get('redirect'))
   const reason = searchParams.get('reason')
   const suggestedProvider = searchParams.get('provider')
   const attemptedEmail = searchParams.get('email')
@@ -469,7 +470,7 @@ export function OnboardingPage() {
   const { user, profile, saveUserProfile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const redirect = searchParams.get('redirect') || '/participant/dashboard'
+  const redirect = safeAppPath(searchParams.get('redirect'))
 
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -804,6 +805,8 @@ export function InviteAcceptPage() {
 
   useEffect(() => {
     if (!inviteId || !user) return
+    setInviteInfo(null)
+    setError('')
     getDoc(doc(db, 'invites', inviteId))
       .then((snap) => {
         if (!snap.exists()) {
@@ -812,7 +815,7 @@ export function InviteAcceptPage() {
           setInviteInfo(snap.data() as typeof inviteInfo)
         }
       })
-      .catch((err) => setError((err as Error).message))
+      .catch(() => setError('Invite unavailable. Check the link and sign in with the verified email it was sent to.'))
   }, [inviteId, user])
 
   const handleAccept = async () => {

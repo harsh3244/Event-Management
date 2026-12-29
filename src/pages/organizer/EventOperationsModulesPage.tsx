@@ -383,7 +383,7 @@ export function EventOperationsModulesPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  addItem('gallery', galForm, () =>
+                  addItem('gallery', { ...galForm, moderated: true }, () =>
                     setGalForm({ url: '', caption: '', category: 'Highlights', visibility: 'public' }),
                   )
                 }}
