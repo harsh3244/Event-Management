@@ -18,12 +18,12 @@ Thank you for helping improve **OpenVenue**!
    npm run test
    npm run build
    ```
-5. If you modify `firestore.rules`, also run `npm run test:rules` against the Firebase Emulator Suite.
+5. If you modify `firebase/firestore.rules`, also run `npm run test:rules` against the Firebase Emulator Suite.
 
 ## Security Guidelines
 
 - Never commit `.env`, `serviceAccountKey.json`, personal emails, or credentials.
-- Never add `allow read, write: if true;` in `firestore.rules` or `storage.rules`.
+- Never add `allow read, write: if true;` in `firebase/firestore.rules` or `firebase/storage.rules`.
 - Keep all role checks enforced server-side in Firestore Security Rules.
 
 ## License

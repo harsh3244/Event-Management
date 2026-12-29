@@ -52,7 +52,7 @@ OpenVenue reuses the existing Firebase project **`event-management-211a0`**.
    firebase deploy --only firestore:rules,firestore:indexes
    ```
 3. **Storage (Optional):**
-   - If Firebase Storage is enabled on the project, set `VITE_FIREBASE_STORAGE_ENABLED=true` in `.env` and deploy `storage.rules`:
+   - If Firebase Storage is enabled on the project, set `VITE_FIREBASE_STORAGE_ENABLED=true` in `.env.local` and deploy `firebase/storage.rules`:
      ```bash
      firebase deploy --only storage
      ```
@@ -131,6 +131,32 @@ firebase deploy --only hosting
 
 ### GitHub Pages
 `.github/workflows/static.yml` automatically builds `dist/` with `VITE_BASE_PATH=/Event-Management/` and deploys on push to `main`.
+
+---
+
+## Repository Structure
+
+```text
+├── docs/                  # Architecture, DB schema, testing, and project docs
+├── firebase/              # Security rules and Firestore composite indexes
+├── public/                # Static PWA assets, manifest, service worker, favicon
+├── scripts/               # Admin & legacy data migration CLI scripts
+├── src/
+│   ├── components/        # Reusable UI primitives, brand logo, layouts, guards
+│   ├── contexts/          # Authentication & profile state
+│   ├── lib/               # Client utilities, validation, CSV/PDF/QR, RBAC
+│   ├── pages/             # Public, auth, participant, organizer, and admin pages
+│   ├── services/          # Data access & transactional service modules
+│   ├── store/             # Persisted UI & offline queue state
+│   ├── test/              # Unit & security rules test suites
+│   └── types/             # TypeScript domain models
+├── firebase.json
+├── package.json
+├── LICENSE                # MIT License — Copyright (c) 2026 Harshvardhan Hajgude
+└── README.md
+```
+
+**Documentation:** [Architecture](docs/ARCHITECTURE.md) · [Database Schema](docs/DATABASE_SCHEMA.md) · [Project Plan](docs/PROJECT_PLAN.md) · [Testing Guide](docs/TESTING.md) · [Progress](docs/DEVELOPMENT_PROGRESS.md)
 
 ---
 

@@ -27,7 +27,7 @@ describe('OpenVenue Firestore Security Rules & Multi-Tenant E2E Workflow', () =>
     testEnv = await initializeTestEnvironment({
       projectId: 'demo-openvenue',
       firestore: {
-        rules: readFileSync(resolve(process.cwd(), 'firestore.rules'), 'utf8'),
+        rules: readFileSync(resolve(process.cwd(), 'firebase/firestore.rules'), 'utf8'),
         host: '127.0.0.1',
         port: 8080,
       },
