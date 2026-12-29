@@ -287,7 +287,7 @@ export function CreateEventWizardPage() {
         generateQrDataUrl(url, 180).then(setPreviewQr)
         toast.success('Event published live!')
       } else {
-        toast.success('Draft saved to Firestore!')
+        toast.success('Draft saved!')
       }
     } catch (err) {
       toast.error((err as Error).message)

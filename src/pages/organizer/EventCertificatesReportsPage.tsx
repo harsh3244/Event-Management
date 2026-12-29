@@ -365,7 +365,7 @@ export function EventReportsPage() {
           <div>
             <h2 className="text-lg font-bold">Analytics & Exportable Reports</h2>
             <p className="text-xs text-muted-foreground">
-              Computed strictly from live Firestore records.
+              Computed directly from live event records.
             </p>
           </div>
           <div className="no-print flex flex-wrap gap-2">

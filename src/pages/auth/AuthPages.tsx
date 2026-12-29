@@ -422,7 +422,7 @@ export function SignupPage() {
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              <strong>Privacy Assurance:</strong> Your account data is protected by Firebase rules and
+              <strong>Privacy Assurance:</strong> Your account data is strictly protected and
               is never shared outside events you join.
             </span>
           </div>

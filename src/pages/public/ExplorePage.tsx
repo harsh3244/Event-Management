@@ -192,7 +192,7 @@ export function ExplorePage() {
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Real-time Firestore catalog
+              Live event catalog
             </span>
             <button type="button" onClick={resetFilters} className="text-primary hover:underline">
               Clear filters

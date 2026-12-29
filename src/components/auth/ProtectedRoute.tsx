@@ -65,8 +65,7 @@ export function ProtectedRoute({
           <ShieldAlert className="mx-auto h-12 w-12 text-amber-500" />
           <h1 className="mt-4 text-xl font-bold">Super Admin Access Required</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            This area requires the Firebase custom claim <code>superAdmin: true</code>. See the
-            Admin Setup Guide in README.md to grant initial access securely.
+            This area is restricted to platform administrators.
           </p>
         </div>
       </div>

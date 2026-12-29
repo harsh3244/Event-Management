@@ -70,7 +70,7 @@ export function AppFooter() {
           <div className="space-y-3">
             <OpenVenueLogo showTagline />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Free, open-source event operations platform built on Firebase for colleges, clubs,
+              Free, open-source event operations platform for colleges, clubs,
               hackathons, and technical communities.
             </p>
           </div>
@@ -150,7 +150,7 @@ export function AppFooter() {
                 <span>MIT License · Zero Paid Lock-in</span>
               </li>
               <li>
-                <span>Firebase Auth & Firestore Secured</span>
+                <span>Role-Isolated Access Control</span>
               </li>
             </ul>
           </div>

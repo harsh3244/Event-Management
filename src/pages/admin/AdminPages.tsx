@@ -59,7 +59,7 @@ export function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold">Platform Super Admin Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Protected by Firebase Auth custom claim <code>superAdmin: true</code>.
+            Protected by platform administrator access controls.
           </p>
         </div>
 

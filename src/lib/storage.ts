@@ -33,7 +33,7 @@ async function compressImageToDataUrl(file: File, maxDim = 1280, quality = 0.72)
         if (dataUrl.length > 350_000) {
           reject(
             new Error(
-              'Image exceeds safe inline size (350 KB). Provide an HTTPS image URL or enable Firebase Storage.',
+              'Image exceeds safe inline size (350 KB). Please provide an HTTPS image URL instead.',
             ),
           )
           return
@@ -68,7 +68,7 @@ export async function uploadEventAsset(
   }
 
   throw new Error(
-    'Firebase Storage is not enabled. Please paste an externally hosted HTTPS URL instead.',
+    'Direct file upload is unavailable right now. Please paste an externally hosted HTTPS image URL instead.',
   )
 }
 

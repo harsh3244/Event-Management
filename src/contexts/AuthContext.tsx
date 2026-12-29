@@ -63,7 +63,7 @@ export function mapAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code || ''
   switch (code) {
     case 'auth/operation-not-allowed':
-      return 'This sign-in provider is not enabled yet in Firebase Console (Authentication → Sign-in method).'
+      return 'This sign-in provider is not enabled yet. Please contact the administrator or try another sign-in method.'
     case 'auth/account-exists-with-different-credential':
       return 'An account already exists with this email under another provider. Sign in with your original provider and link the second one in Profile.'
     case 'auth/popup-closed-by-user':

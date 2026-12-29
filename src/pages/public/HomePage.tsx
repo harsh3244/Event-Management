@@ -171,7 +171,7 @@ const WORKFLOW_STAGES = [
     id: 'register',
     label: '01 · Register',
     title: 'Transactional Seat & Waitlist Lock',
-    desc: 'Custom form questions, eligibility checks, and atomic Firestore transactions prevent overbooking.',
+    desc: 'Custom form questions, eligibility checks, and atomic seat reservations prevent overbooking.',
     badge: 'OV-YYYY-NNNNNN',
     icon: Ticket,
   },
@@ -334,7 +334,7 @@ export function HomePage() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              <span>Open Source · Firebase Secured · Free to Use</span>
+              <span>Open Source · Role-Secured · Free to Use</span>
             </div>
 
             <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:leading-[1.12]">
@@ -390,7 +390,7 @@ export function HomePage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Lock className="h-3.5 w-3.5 text-emerald-600" />
-                Server-Enforced Firestore Rules
+                Server-Enforced Access Rules
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Award className="h-3.5 w-3.5 text-emerald-600" />
@@ -468,7 +468,7 @@ export function HomePage() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Live Events &amp; Opportunities</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Synced directly from Cloud Firestore — only real, organizer-published events appear here.
+              Live directory of genuine, organizer-published events.
             </p>
           </div>
           <Link to="/explore" className="text-sm font-semibold text-primary hover:underline">
@@ -516,7 +516,7 @@ export function HomePage() {
                   ? 'No public events published yet'
                   : `No published ${feedTab} events right now`
               }
-              description="OpenVenue displays only genuine published events from Firestore. Launch your first event in the Organizer Studio to appear here immediately."
+              description="OpenVenue displays only genuine published events. Launch your first event in the Organizer Studio to appear here immediately."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Link to="/organizer/create-event">
@@ -673,15 +673,15 @@ export function HomePage() {
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-semibold">How does certificate verification prevent forgery?</p>
                 <p className="mt-1 text-muted-foreground">
-                  Every issued certificate writes an immutable verification ID into Firestore so
+                  Every issued certificate writes an immutable verification ID into the public registry so
                   anyone scanning the certificate QR can verify authenticity and revocation status.
                 </p>
               </div>
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-semibold">Is OpenVenue free and self-hostable?</p>
                 <p className="mt-1 text-muted-foreground">
-                  Yes. OpenVenue is MIT-licensed and runs on Firebase Spark free tier with no
-                  compulsory paid APIs or separate Node.js backend required.
+                  Yes. OpenVenue is MIT-licensed and runs on free-tier infrastructure with no
+                  compulsory paid plans or subscriptions required.
                 </p>
               </div>
             </div>

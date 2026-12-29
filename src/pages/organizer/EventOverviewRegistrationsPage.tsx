@@ -150,7 +150,7 @@ export function EventOverviewPage() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <CardTitle>Registrations by Department</CardTitle>
-                <CardDescription>Live breakdown from Firestore registrations</CardDescription>
+                <CardDescription>Live breakdown from event registrations</CardDescription>
               </CardHeader>
               <CardContent className="h-64">
                 {deptChart.length === 0 ? (
