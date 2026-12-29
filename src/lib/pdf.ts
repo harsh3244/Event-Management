@@ -1,3 +1,4 @@
+import { appOrigin } from '@/lib/utils'
 import { jsPDF } from 'jspdf'
 import { generateQrDataUrl, encodeCheckInPayload } from './qr'
 import { formatDateTime } from './utils'
@@ -51,7 +52,7 @@ export async function downloadEventPassPdf(
 export async function downloadCertificatePdf(
   cert: CertificateRecord,
   template?: OpenVenueEvent['certificateTemplate'],
-  verifyOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://openvenue.app',
+  verifyOrigin = typeof window !== 'undefined' ? appOrigin() : 'https://openvenue.app',
 ): Promise<void> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const accent = template?.primaryColor || '#2563eb'

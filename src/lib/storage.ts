@@ -51,6 +51,10 @@ export async function uploadEventAsset(
   path: string,
   allowInlineFallback = true,
 ): Promise<UploadResult> {
+  const image = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)
+  if (!image && !(path.includes('/uploads/') && file.type === 'application/pdf')) {
+    throw new Error('Choose a PNG, JPEG, GIF or WebP image. Registration uploads also accept PDF.')
+  }
   if (file.size > 5 * 1024 * 1024) {
     throw new Error('File must be under 5 MB.')
   }
@@ -58,7 +62,8 @@ export async function uploadEventAsset(
   if (isStorageEnabled && storage) {
     const storageRef = ref(storage, path)
     await uploadBytes(storageRef, file, { contentType: file.type })
-    const url = await getDownloadURL(storageRef)
+    // Registration answers must not carry a reusable bearer download link.
+    const url = path.includes('/uploads/') ? storageRef.toString() : await getDownloadURL(storageRef)
     return { url, provider: 'firebase-storage' }
   }
 
@@ -75,7 +80,7 @@ export async function uploadEventAsset(
 export function validateExternalImageUrl(url: string): string {
   const trimmed = url.trim()
   if (!isValidHttpsUrl(trimmed)) {
-    throw new Error('Please enter a valid http(s):// image URL.')
+    throw new Error('Please enter a valid HTTPS image URL.')
   }
   return trimmed
 }

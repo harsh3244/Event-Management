@@ -1,3 +1,4 @@
+import { safeExternalUrl } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -110,6 +111,7 @@ export function ParticipantMyEventsPage() {
       query(
         collection(db, 'events', activeEvent.id, 'gallery'),
         where('visibility', '==', 'public'),
+        where('moderated', '==', true),
       ),
       (snap) => {
         setGallery(
@@ -517,7 +519,7 @@ export function ParticipantMyEventsPage() {
                     {activeEvent.workshop.resources.map((r) => (
                       <a
                         key={r.id}
-                        href={r.url}
+                        href={safeExternalUrl(r.url)}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-between rounded-lg border p-3 text-sm hover:bg-muted/50"

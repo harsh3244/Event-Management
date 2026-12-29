@@ -288,7 +288,7 @@ export function EventVenueSlotsPage() {
                   onChange={async (e) => {
                     const f = e.target.files?.[0]
                     if (!f) return
-                    const res = await uploadEventAsset(f, `events/${eventId}/public/floor_${f.name}`)
+                    const res = await uploadEventAsset(f, `events/${eventId}/public/floor_${crypto.randomUUID()}`)
                     setFloorForm({ ...floorForm, imageUrl: res.url })
                   }}
                 />

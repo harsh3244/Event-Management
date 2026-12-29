@@ -193,7 +193,8 @@ export async function cancelRegistrationAndPromote(
     orderBy('createdAt', 'asc'),
     limit(1),
   )
-  const waitlistSnap = await getDocs(waitlistQuery).catch(() => null)
+  // Participants cannot read the roster or promote another person.
+  const waitlistSnap = actorUid === regId ? null : await getDocs(waitlistQuery)
   const firstWaitlistedId = waitlistSnap && !waitlistSnap.empty ? waitlistSnap.docs[0].id : null
 
   const promotedUid = await runTransaction(db, async (tx) => {
@@ -217,12 +218,6 @@ export async function cancelRegistrationAndPromote(
       waitlistCount = Math.max(0, waitlistCount - 1)
     }
 
-    tx.update(regRef, {
-      status: 'cancelled',
-      updatedAt: serverTimestamp(),
-      updatedBy: actorUid,
-    })
-
     if (reg.status === 'approved' && firstWaitlistedId && firstWaitlistedId !== regId) {
       const promoRef = doc(db, 'events', eventId, 'registrations', firstWaitlistedId)
       const promoSnap = await tx.get(promoRef)
@@ -233,6 +228,12 @@ export async function cancelRegistrationAndPromote(
         promoted = promoSnap.data().uid || firstWaitlistedId
       }
     }
+
+    tx.update(regRef, {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+      updatedBy: actorUid,
+    })
 
     tx.set(
       counterRef,
@@ -438,8 +439,10 @@ export async function processAttendanceScan(params: {
   const { eventId, qrTokenOrRegId, action, staffUid, sessionId, day } = params
   let regId: string | null = null
 
+  if (!/^[A-Za-z0-9-]{1,100}$/.test(qrTokenOrRegId)) throw new Error('Invalid pass format.')
   const tokenSnap = await getDoc(doc(db, 'events', eventId, 'qrTokens', qrTokenOrRegId))
   if (tokenSnap.exists()) {
+    if (!tokenSnap.data().active) throw new Error('Pass is inactive.')
     regId = tokenSnap.data().regId as string
   } else {
     const byRegId = await getDocs(
@@ -466,6 +469,7 @@ export async function processAttendanceScan(params: {
     if (!regSnap.exists()) throw new Error('Registration record not found.')
     const reg = regSnap.data() as RegistrationRecord
 
+    if (tokenSnap.exists() && reg.qrToken !== qrTokenOrRegId) throw new Error('Pass has been replaced.')
     if (reg.status !== 'approved') {
       throw new Error(`Cannot check in: registration status is "${reg.status}".`)
     }
@@ -524,8 +528,8 @@ export function subscribeEventRegistrations(
 ) {
   const q = query(collection(db, 'events', eventId, 'registrations'), orderBy('createdAt', 'desc'))
   return onSnapshot(q, (snap) => {
-    callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<RegistrationRecord, 'id'>) })))
-  })
+    callback(snap.docs.map((d) => ({ ...(d.data() as Omit<RegistrationRecord, 'id'>), id: d.id })))
+  }, () => callback([]))
 }
 
 export async function saveEventSlot(eventId: string, slot: Omit<EventSlot, 'id'> & { id?: string }): Promise<string> {
@@ -667,7 +671,9 @@ export async function fetchParticipantRegistrations(
   // Fallback check on published publicEvents in case of legacy/manual UID-linked docs
   if (eventIds.size === 0) {
     const pubSnap = await getDocs(
-      query(collection(db, 'publicEvents'), where('visibility', '==', 'public'), limit(50)),
+      query(collection(db, 'publicEvents'), where('visibility', '==', 'public'),
+        where('moderatedHidden', '==', false),
+        where('status', 'in', ['published', 'paused', 'completed', 'cancelled']), limit(50)),
     ).catch(() => null)
     pubSnap?.docs.forEach((d) => eventIds.add(d.id))
   }

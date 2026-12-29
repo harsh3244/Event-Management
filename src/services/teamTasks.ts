@@ -123,7 +123,7 @@ export async function acceptStaffInvite(params: {
 
     tx.update(inviteRef, {
       usedBy: params.uid,
-      usedAt: new Date().toISOString(),
+      usedAt: serverTimestamp(),
     })
 
     return { eventId: invite.eventId, roleName: invite.roleName }

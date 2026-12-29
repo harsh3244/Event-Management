@@ -105,6 +105,8 @@ export function EventAdminLayout({
   }
 
   const base = `/organizer/events/${event.id}`
+  const manager = isSuperAdmin || member?.roleId === 'owner' || member?.permissions.manage
+  const roster = manager || member?.permissions.approve
   const tabs = [
     { to: `${base}/overview`, label: 'Overview', icon: LayoutDashboard },
     { to: `${base}/registrations`, label: 'Registrations', icon: UserCheck },
@@ -118,7 +120,11 @@ export function EventAdminLayout({
     { to: `${base}/modules`, label: 'Ops Modules', icon: Boxes },
     { to: `${base}/reports`, label: 'Reports', icon: BarChart3 },
     { to: `${base}/settings`, label: 'Settings', icon: Settings },
-  ]
+  ].filter(({ to }) => {
+    if (to.endsWith('/settings')) return manager
+    if (/\/(registrations|attendance|reports|certificates)$/.test(to)) return roster
+    return true
+  })
 
   return (
     <WorkspaceLayout mode="organizer">
@@ -138,7 +144,7 @@ export function EventAdminLayout({
               {event.checkedInCount || 0} checked in
             </p>
           </div>
-          <Link to={`/events/${event.slug}`} target="_blank">
+          <Link to={`/events/${event.id}`} target="_blank">
             <Button variant="outline" size="sm">
               <ExternalLink className="h-4 w-4" />
               Public Page

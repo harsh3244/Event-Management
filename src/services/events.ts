@@ -70,6 +70,8 @@ export function subscribePublicEvents(
   const q = query(
     collection(db, 'publicEvents'),
     where('visibility', '==', 'public'),
+    where('moderatedHidden', '==', false),
+    where('status', 'in', ['published', 'paused', 'completed', 'cancelled']),
     orderBy('startAt', 'asc'),
     limit(100),
   )
@@ -98,6 +100,8 @@ export async function fetchEventBySlugOrId(slugOrId: string): Promise<OpenVenueE
   const pubQ = query(
     collection(db, 'publicEvents'),
     where('visibility', '==', 'public'),
+    where('moderatedHidden', '==', false),
+    where('status', 'in', ['published', 'paused', 'completed', 'cancelled']),
     where('slug', '==', slugOrId),
     limit(1),
   )
@@ -110,9 +114,9 @@ export async function fetchEventBySlugOrId(slugOrId: string): Promise<OpenVenueE
       return { id: fullSnap.id, ...(fullSnap.data() as Omit<OpenVenueEvent, 'id'>) }
     }
   } catch {
-    // Fallback to public projection if private event read fails
+    // The organizer may have unpublished the event after discovery.
   }
-  return { id: firstPub.id, ...(firstPub.data() as Omit<OpenVenueEvent, 'id'>) }
+  return null
 }
 
 export async function fetchPrivateMeetingLink(eventId: string): Promise<string | null> {
@@ -147,16 +151,21 @@ export async function createOrSaveEventWizard(params: {
 }): Promise<string> {
   const eventId = params.eventId || doc(collection(db, 'events')).id
   const baseSlug = slugify(params.eventData.title) || 'event'
-  const slug = params.eventId
-    ? params.eventData.orgId
-      ? `${baseSlug}-${eventId.slice(0, 5)}`
-      : `${baseSlug}-${eventId.slice(0, 5)}`
-    : `${baseSlug}-${eventId.slice(0, 5)}`
+  const slug = `${baseSlug}-${eventId.slice(0, 5)}`
 
   const fullEvent: OpenVenueEvent = {
     ...params.eventData,
     id: eventId,
     slug,
+  }
+
+  // The wizard omits optional modules. Firestore rejects explicit undefined values.
+  if (!fullEvent.hackathon) delete fullEvent.hackathon
+  const projection: Partial<PublicEventProjection> = buildPublicProjection(fullEvent)
+  if (params.eventId) {
+    delete projection.registeredCount
+    delete projection.featured
+    delete projection.moderatedHidden
   }
 
   const batch = writeBatch(db)
@@ -174,38 +183,40 @@ export async function createOrSaveEventWizard(params: {
   batch.set(
     doc(db, 'publicEvents', eventId),
     {
-      ...buildPublicProjection(fullEvent),
+      ...projection,
       updatedAt: serverTimestamp(),
     },
     { merge: true },
   )
 
-  const ownerRole = getRoleDefinition('owner')
-  batch.set(
-    doc(db, 'events', eventId, 'members', params.eventData.ownerUid),
-    {
-      uid: params.eventData.ownerUid,
-      email: params.ownerEmail.toLowerCase(),
-      displayName: params.ownerName,
-      roleId: 'owner',
-      roleName: ownerRole.name,
-      permissions: ownerRole.permissions,
-      active: true,
-      addedAt: serverTimestamp(),
-    } satisfies EventMember,
-    { merge: true },
-  )
+  if (!params.eventId) {
+    const ownerRole = getRoleDefinition('owner')
+    batch.set(
+      doc(db, 'events', eventId, 'members', params.eventData.ownerUid),
+      {
+        uid: params.eventData.ownerUid,
+        email: params.ownerEmail.toLowerCase(),
+        displayName: params.ownerName,
+        roleId: 'owner',
+        roleName: ownerRole.name,
+        permissions: ownerRole.permissions,
+        active: true,
+        addedAt: serverTimestamp(),
+      } satisfies EventMember,
+      { merge: true },
+    )
 
-  batch.set(
-    doc(db, 'users', params.eventData.ownerUid, 'staffEvents', eventId),
-    {
-      eventId,
-      roleId: 'owner',
-      roleName: ownerRole.name,
-      addedAt: serverTimestamp(),
-    },
-    { merge: true },
-  )
+    batch.set(
+      doc(db, 'users', params.eventData.ownerUid, 'staffEvents', eventId),
+      {
+        eventId,
+        roleId: 'owner',
+        roleName: ownerRole.name,
+        addedAt: serverTimestamp(),
+      },
+      { merge: true },
+    )
+  }
 
   batch.set(
     doc(db, 'events', eventId, 'counters', 'registration'),
@@ -225,20 +236,20 @@ export async function createOrSaveEventWizard(params: {
     )
   }
 
-  await batch.commit()
-
   if (params.meetingLink !== undefined) {
-    await savePrivateMeetingLink(eventId, params.meetingLink).catch(() => undefined)
+    batch.set(doc(db, 'events', eventId, 'privateConfig', 'access'), {
+      meetingLink: params.meetingLink.trim(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true })
   }
 
   if (params.sessions && params.sessions.length > 0) {
-    const sessBatch = writeBatch(db)
     for (const s of params.sessions) {
       const sRef = doc(db, 'events', eventId, 'sessions', s.id || doc(collection(db, 'events')).id)
-      sessBatch.set(sRef, { ...s, id: sRef.id, updatedAt: serverTimestamp() }, { merge: true })
+      batch.set(sRef, { ...s, id: sRef.id, updatedAt: serverTimestamp() }, { merge: true })
     }
-    await sessBatch.commit()
   }
+  await batch.commit()
 
   return eventId
 }
@@ -276,6 +287,7 @@ export async function duplicateEvent(sourceId: string, ownerUid: string, ownerEm
       waitlistCount: 0,
       checkedInCount: 0,
       featured: false,
+      moderatedHidden: false,
     },
     ownerEmail,
     ownerName,
@@ -384,6 +396,11 @@ export async function fetchEventMember(eventId: string, uid: string): Promise<Ev
 export async function updateEventFields(eventId: string, patch: Partial<OpenVenueEvent>): Promise<void> {
   const batch = writeBatch(db)
   batch.update(doc(db, 'events', eventId), { ...patch, updatedAt: serverTimestamp() })
+  if (patch.capacity !== undefined) {
+    batch.update(doc(db, 'events', eventId, 'counters', 'registration'), {
+      capacity: patch.capacity, updatedAt: serverTimestamp(),
+    })
+  }
   const publicPatch: Record<string, unknown> = {}
   const keys = [
     'title',

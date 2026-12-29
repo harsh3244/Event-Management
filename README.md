@@ -61,6 +61,26 @@ OpenVenue reuses the existing Firebase project **`event-management-211a0`**.
 
 ---
 
+## Roll out the client and Firebase rules together
+
+GitHub Pages publishes the frontend only. Use the existing Firebase project for this installation. Forks should set their own web configuration, CLI project and OAuth domains. Treat every `VITE_*` value as public. Keep Admin SDK credentials and provider secrets outside the repo.
+
+1. Run `npm ci`, `npm test` and `npm run test:rules` with the Firebase CLI and Java installed. The rules suite uses `demo-openvenue` locally. Run `VITE_BASE_PATH=/Event-Management/ npm run build` for Pages.
+2. Deploy the composite indexes to your chosen Firebase project and wait for them to finish building. Check that older `publicEvents` documents have explicit `visibility`, `status` and `moderatedHidden` fields consistent with their parent. A missing moderation flag excludes a listing from discovery. Review old gallery entries before marking them `moderated: true`.
+3. Deploy Firestore rules alongside the new frontend. The old client uses incompatible discovery and invite writes. If Storage is enabled, deploy its rules too and grant the Storage rules service access to Firestore when prompted. Existing download URLs can still grant access. Review old upload links, move legacy files to the new user-scoped paths and revoke exposed tokens as appropriate.
+4. Existing hackathon teams retain their rosters. On a trusted host with Admin SDK credentials, run the dry run below per event. After checking the output, apply it once to index existing teams and rotate previously visible codes. Leaders can share their new codes from My Team. No migration is needed for new teams.
+5. Smoke-test Google and GitHub sign-in, an email-restricted staff invite, registration and a QR check-in on the target domain. Use separate accounts for the organizer and attendee. Confirm an anonymous browser can only discover published public listings.
+
+```bash
+npm install --no-save firebase-admin
+node scripts/migrate-team-codes.mjs PROJECT_ID EVENT_ID
+node scripts/migrate-team-codes.mjs PROJECT_ID EVENT_ID --apply
+```
+
+Participant cancellations release seats without exposing the waitlist. An authorized organizer can promote waitlisted attendees. Registration staff have access to contact details and pass tokens, so grant the approve and manage permissions carefully.
+
+---
+
 ## Super Admin Setup Guide
 
 Never hardcode admin emails in frontend code or allow self-promotion in Firestore. Assign `superAdmin` via Firebase Admin SDK using a local service account key:
