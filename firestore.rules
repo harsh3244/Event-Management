@@ -202,7 +202,10 @@ service cloud.firestore {
         );
         allow update: if hasEventPerm(eventId, 'approve') || hasEventPerm(eventId, 'manage') || isEventOwnerOrManager(eventId) || (
           isSignedIn() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'updatedAt'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextSeq', 'approvedCount', 'waitlistCount', 'updatedAt']) &&
+          request.resource.data.get('nextSeq', 0) >= resource.data.get('nextSeq', 0) &&
+          request.resource.data.get('approvedCount', 0) >= 0 &&
+          request.resource.data.get('waitlistCount', 0) >= 0
         );
         allow delete: if isSuperAdmin();
       }
@@ -261,7 +264,11 @@ service cloud.firestore {
       match /qrTokens/{qrToken} {
         allow get: if isEventMember(eventId) || isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
         allow list: if hasEventPerm(eventId, 'view') || isEventOwnerOrManager(eventId);
-        allow create: if (isSignedIn() && request.resource.data.uid == request.auth.uid) || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
+        allow create: if (
+          isSignedIn() &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.active == true
+        ) || hasEventPerm(eventId, 'create') || isEventOwnerOrManager(eventId);
         allow update, delete: if hasEventPerm(eventId, 'manage') || hasEventPerm(eventId, 'approve') || isEventOwnerOrManager(eventId);
       }
 

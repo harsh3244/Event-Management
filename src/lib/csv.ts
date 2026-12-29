@@ -139,19 +139,38 @@ export function parsePastedRegistrationRows(text: string): ImportedRegistrationR
   })
 }
 
+export function sanitizeSpreadsheetCell(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const trimmed = value.trimStart()
+  if (/^[=+\-@\t\r]/.test(trimmed)) {
+    return `'${value}`
+  }
+  return value
+}
+
+function sanitizeExportRows(rows: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+  return rows.map((row) => {
+    const clean: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(row)) {
+      clean[k] = sanitizeSpreadsheetCell(v)
+    }
+    return clean
+  })
+}
+
 export function exportRowsToExcel(
   rows: Array<Record<string, unknown>>,
   filename: string,
   sheetName = 'Report',
 ): void {
-  const worksheet = XLSX.utils.json_to_sheet(rows)
+  const worksheet = XLSX.utils.json_to_sheet(sanitizeExportRows(rows))
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
   XLSX.writeFile(workbook, filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`)
 }
 
 export function exportRowsToCsv(rows: Array<Record<string, unknown>>, filename: string): void {
-  const worksheet = XLSX.utils.json_to_sheet(rows)
+  const worksheet = XLSX.utils.json_to_sheet(sanitizeExportRows(rows))
   const csv = XLSX.utils.sheet_to_csv(worksheet)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

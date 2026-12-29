@@ -8,7 +8,7 @@ import {
   slugify,
 } from '@/lib/utils'
 import { decodeCheckInPayload, encodeCheckInPayload } from '@/lib/qr'
-import { parsePastedRegistrationRows } from '@/lib/csv'
+import { parsePastedRegistrationRows, sanitizeSpreadsheetCell } from '@/lib/csv'
 import { DEFAULT_EVENT_ROLES, getRoleDefinition, hasEventPermission } from '@/lib/roles'
 import type { EventMember } from '@/types'
 
@@ -79,6 +79,13 @@ describe('Spreadsheet & Legacy Roster Import Parser', () => {
     expect(parsed[1].errors).toHaveLength(0)
 
     expect(parsed[2].errors).toContain('Invalid email')
+  })
+
+  it('neutralizes CSV/Excel formula injection payloads on export', () => {
+    expect(sanitizeSpreadsheetCell('=CMD|"/C calc"!A0')).toBe('\'=CMD|"/C calc"!A0')
+    expect(sanitizeSpreadsheetCell('+1234')).toBe("'+1234")
+    expect(sanitizeSpreadsheetCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
+    expect(sanitizeSpreadsheetCell('Normal Name')).toBe('Normal Name')
   })
 })
 

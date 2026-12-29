@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import {
   Award,
@@ -11,6 +11,7 @@ import {
   MessageSquareWarning,
   QrCode,
   Settings,
+  ShieldAlert,
   Trophy,
   Users,
   UserCheck,
@@ -32,7 +33,7 @@ export function useOrganizerEventContext() {
   const [member, setMember] = useState<EventMember | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
     if (!eventId || !user) return
     const [ev, mem] = await Promise.all([
       fetchEventBySlugOrId(eventId),
@@ -41,11 +42,11 @@ export function useOrganizerEventContext() {
     setEvent(ev)
     setMember(mem)
     setLoading(false)
-  }
+  }, [eventId, user])
 
   useEffect(() => {
     reload().catch(() => setLoading(false))
-  }, [eventId, user])
+  }, [reload])
 
   return { eventId: eventId || '', event, member, isSuperAdmin, loading, reload }
 }
@@ -61,6 +62,7 @@ export function EventAdminLayout({
   loading: boolean
   children: React.ReactNode
 }) {
+  const { isSuperAdmin } = useAuth()
   if (loading) {
     return (
       <WorkspaceLayout mode="organizer">
@@ -79,6 +81,23 @@ export function EventAdminLayout({
           <h2 className="text-xl font-bold">Event not found</h2>
           <Link to="/organizer/events" className="mt-4 inline-block">
             <Button>Back to My Events</Button>
+          </Link>
+        </div>
+      </WorkspaceLayout>
+    )
+  }
+
+  if (!member?.active && !isSuperAdmin) {
+    return (
+      <WorkspaceLayout mode="organizer">
+        <div className="mx-auto max-w-md rounded-2xl border bg-card p-8 text-center shadow-sm">
+          <ShieldAlert className="mx-auto h-10 w-10 text-amber-500" />
+          <h2 className="mt-3 text-lg font-bold">Organizer Access Required</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You are not an active staff member for &ldquo;{event.title}&rdquo;.
+          </p>
+          <Link to="/organizer/events" className="mt-5 inline-block">
+            <Button variant="outline">Back to My Events</Button>
           </Link>
         </div>
       </WorkspaceLayout>

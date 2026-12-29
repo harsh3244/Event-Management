@@ -12,6 +12,8 @@ import {
   submitJudgeEvaluation,
   subscribeEventCollection,
 } from '@/services/modules'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
 import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
 import type { HackathonTeam, JudgeEvaluation, ProjectSubmission } from '@/types'
 
@@ -28,23 +30,28 @@ export function EventHackathonWorkshopPage() {
   const [resourceForm, setResourceForm] = useState({ title: '', url: '', type: 'Slides' })
   const [prereqInput, setPrereqInput] = useState('')
 
-  useEffect(() => {
-    if (!eventId) return
-    const u1 = subscribeEventCollection<HackathonTeam>(eventId, 'teams', setTeams)
-    const u2 = subscribeEventCollection<ProjectSubmission>(eventId, 'submissions', setSubmissions)
-    const u3 = subscribeEventCollection<JudgeEvaluation>(eventId, 'evaluations', setEvaluations)
-    return () => {
-      u1()
-      u2()
-      u3()
-    }
-  }, [eventId])
-
   const isManager =
     isSuperAdmin ||
     member?.roleId === 'owner' ||
     member?.roleId === 'co_organizer' ||
     member?.roleId === 'event_manager'
+
+  useEffect(() => {
+    if (!eventId || !user) return
+    const u1 = subscribeEventCollection<HackathonTeam>(eventId, 'teams', setTeams)
+    const u2 = subscribeEventCollection<ProjectSubmission>(eventId, 'submissions', setSubmissions)
+    const evalQuery = isManager
+      ? collection(db, 'events', eventId, 'evaluations')
+      : query(collection(db, 'events', eventId, 'evaluations'), where('judgeUid', '==', user.uid))
+    const u3 = onSnapshot(evalQuery, (snap) => {
+      setEvaluations(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JudgeEvaluation, 'id'>) })))
+    })
+    return () => {
+      u1()
+      u2()
+      u3()
+    }
+  }, [eventId, user, isManager])
 
   const criteria = event?.hackathon?.criteria || [
     { id: 'impact', name: 'Impact', maxScore: 10, weight: 1 },

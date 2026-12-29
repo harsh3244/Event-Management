@@ -49,6 +49,20 @@ export function EventCertificatesPage() {
   })
 
   useEffect(() => {
+    if (event?.certificateTemplate) {
+      setTpl({
+        title: event.certificateTemplate.title || 'Certificate of Participation',
+        subtitle:
+          event.certificateTemplate.subtitle || 'This certificate is proudly presented to',
+        signerName: event.certificateTemplate.signerName || '',
+        signerTitle: event.certificateTemplate.signerTitle || 'Event Organizer',
+        primaryColor: event.certificateTemplate.primaryColor || '#2563eb',
+        requireAttendance: event.certificateTemplate.requireAttendance ?? true,
+      })
+    }
+  }, [event?.certificateTemplate])
+
+  useEffect(() => {
     if (!eventId) return
     const u1 = subscribeEventRegistrations(eventId, setRegs)
     const u2 = subscribeEventCollection<CertificateRecord>(eventId, 'certificates', setCerts)

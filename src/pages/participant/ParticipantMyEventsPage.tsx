@@ -30,7 +30,7 @@ import {
   submitEventFeedback,
 } from '@/services/modules'
 import { formatDateTime } from '@/lib/utils'
-import { collection, onSnapshot } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type {
   GrievanceTicket,
@@ -94,13 +94,31 @@ export function ParticipantMyEventsPage() {
     if (!activeEvent || !user) return
     const u1 = subscribeEventCollection<VenueFloor>(activeEvent.id, 'floors', setFloors)
     const u2 = subscribeEventCollection<VenueMarker>(activeEvent.id, 'markers', setMarkers)
-    const u3 = subscribeEventCollection<GrievanceTicket>(activeEvent.id, 'grievances', (list) =>
-      setTickets(list.filter((t) => t.scope === 'participant' && t.createdByUid === user.uid)),
+    const u3 = onSnapshot(
+      query(
+        collection(db, 'events', activeEvent.id, 'grievances'),
+        where('scope', '==', 'participant'),
+        where('createdByUid', '==', user.uid),
+      ),
+      (snap) => {
+        setTickets(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GrievanceTicket, 'id'>) })),
+        )
+      },
     )
-    const u4 = subscribeEventCollection<{ id: string; url: string; caption?: string }>(
-      activeEvent.id,
-      'gallery',
-      setGallery,
+    const u4 = onSnapshot(
+      query(
+        collection(db, 'events', activeEvent.id, 'gallery'),
+        where('visibility', '==', 'public'),
+      ),
+      (snap) => {
+        setGallery(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as { url: string; caption?: string }),
+          })),
+        )
+      },
     )
     return () => {
       u1()

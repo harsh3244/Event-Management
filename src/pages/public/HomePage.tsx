@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
   Award,
@@ -15,9 +15,11 @@ import {
   Lock,
   MapPin,
   QrCode,
+  ScanLine,
   Search,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Trophy,
   Users,
 } from 'lucide-react'
@@ -54,7 +56,6 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
   return (
     <Link to={`/events/${event.slug}`} className="group block h-full">
       <Card className="flex h-full flex-col overflow-hidden border-border/80 transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg">
-        {/* Top visual strip */}
         <div className="relative h-36 w-full overflow-hidden border-b bg-slate-900">
           {event.bannerUrl ? (
             <img
@@ -91,7 +92,6 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
 
         <CardContent className="flex flex-1 flex-col justify-between p-4">
           <div>
-            {/* Organizer Header Row (Unstop/Devfolio style) */}
             <div className="flex items-center gap-2.5">
               {event.logoUrl ? (
                 <img
@@ -142,13 +142,11 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
             </div>
 
             {fillPct !== null && (
-              <div className="space-y-1">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all"
-                    style={{ width: `${fillPct}%` }}
-                  />
-                </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${fillPct}%` }}
+                />
               </div>
             )}
 
@@ -165,6 +163,112 @@ export function EventCard({ event }: { event: PublicEventProjection }) {
         </CardContent>
       </Card>
     </Link>
+  )
+}
+
+const WORKFLOW_STAGES = [
+  {
+    id: 'register',
+    label: '01 · Register',
+    title: 'Transactional Seat & Waitlist Lock',
+    desc: 'Custom form questions, eligibility checks, and atomic Firestore transactions prevent overbooking.',
+    badge: 'OV-YYYY-NNNNNN',
+    icon: Ticket,
+  },
+  {
+    id: 'pass',
+    label: '02 · QR Pass',
+    title: 'Private Tokenized Event Pass',
+    desc: 'Every approved attendee gets an offline-ready pass, allotted workshop slot, and venue floor pin.',
+    badge: 'Tokenized QR',
+    icon: QrCode,
+  },
+  {
+    id: 'checkin',
+    label: '03 · Gate Scan',
+    title: 'Live Camera Check-In & Sync',
+    desc: 'Coordinators scan passes at the gate with duplicate prevention and offline queue resilience.',
+    badge: 'Live Check-In',
+    icon: ScanLine,
+  },
+  {
+    id: 'verify',
+    label: '04 · Certify',
+    title: 'QR-Verifiable PDF Certificates',
+    desc: 'Organizers issue tamper-evident certificates backed by a public verification registry.',
+    badge: 'Verified Registry',
+    icon: Award,
+  },
+] as const
+
+function AnimatedLifecyclePreview() {
+  const [activeIdx, setActiveIdx] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % WORKFLOW_STAGES.length)
+    }, 3600)
+    return () => clearInterval(timer)
+  }, [])
+
+  const stage = WORKFLOW_STAGES[activeIdx]
+
+  return (
+    <div className="rounded-2xl border bg-card/95 p-5 shadow-lg backdrop-blur-md">
+      <div className="flex flex-wrap gap-1.5">
+        {WORKFLOW_STAGES.map((s, idx) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setActiveIdx(idx)}
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
+              idx === activeIdx
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 min-h-[175px] rounded-xl border bg-slate-950 p-5 text-white relative overflow-hidden">
+        {/* Ambient scan line on Gate Scan stage */}
+        {stage.id === 'checkin' && (
+          <motion.div
+            initial={{ top: '10%' }}
+            animate={{ top: ['10%', '88%', '10%'] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+            className="pointer-events-none absolute inset-x-4 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_12px_#22d3ee]"
+          />
+        )}
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={stage.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+            className="flex h-full flex-col justify-between gap-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 text-cyan-300">
+                <stage.icon className="h-5 w-5" />
+              </div>
+              <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] text-cyan-200">
+                {stage.badge}
+              </span>
+            </div>
+
+            <div>
+              <h3 className="text-base font-bold text-white">{stage.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">{stage.desc}</p>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
   )
 }
 
@@ -202,23 +306,43 @@ export function HomePage() {
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
 
-      {/* Split Unstop / Luma Inspired Hero */}
+      {/* Split Hero with Ambient Motion & Interactive Lifecycle Preview */}
       <section className="hero-grid-bg relative overflow-hidden border-b bg-gradient-to-b from-blue-50/70 via-background to-background py-14 dark:from-slate-900/60 sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
+        {/* Ambient animated gradient orbs */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ x: [0, 30, 0], y: [0, -20, 0] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"
+        />
+        <motion.div
+          aria-hidden="true"
+          animate={{ x: [0, -24, 0], y: [0, 22, 0] }}
+          transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -right-24 bottom-4 h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl"
+        />
+
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
+            transition={{ duration: 0.4 }}
             className="lg:col-span-7"
           >
             <div className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium shadow-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Open Source · Firebase Secured · Zero Paid Lock-In</span>
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              <span>Open Source · Firebase Secured · Free to Use</span>
             </div>
 
             <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:leading-[1.12]">
               Discover, host, and manage{' '}
-              <span className="text-primary">every campus & tech event</span> in one place.
+              <span className="bg-gradient-to-r from-blue-600 via-primary to-cyan-500 bg-clip-text text-transparent">
+                every campus &amp; tech event
+              </span>{' '}
+              in one place.
             </h1>
 
             <p className="mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
@@ -275,63 +399,74 @@ export function HomePage() {
             </div>
           </motion.div>
 
-          {/* Unstop-Style 2x2 Opportunity Bento Grid */}
-          <div className="grid grid-cols-2 gap-3.5 lg:col-span-5">
-            {[
-              {
-                title: 'Hackathons',
-                subtitle: 'Teams, submissions & weighted judging',
-                to: '/explore?type=hackathon',
-                icon: Trophy,
-                accent: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-              },
-              {
-                title: 'Workshops',
-                subtitle: 'Slot allocation, batches & resources',
-                to: '/explore?type=workshop',
-                icon: Cpu,
-                accent: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-              },
-              {
-                title: 'Tech Fests & Campus',
-                subtitle: 'Interactive floor maps & gate QR',
-                to: '/explore?mode=offline',
-                icon: MapPin,
-                accent: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-              },
-              {
-                title: 'Verify Certificates',
-                subtitle: 'Instant public ID authenticity check',
-                to: '/verify',
-                icon: ShieldCheck,
-                accent: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
-              },
-            ].map((tile) => (
-              <Link
-                key={tile.title}
-                to={tile.to}
-                className="group rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-              >
-                <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${tile.accent}`}>
-                  <tile.icon className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 text-base font-bold text-foreground group-hover:text-primary">
-                  {tile.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {tile.subtitle}
-                </p>
-              </Link>
-            ))}
-          </div>
+          {/* Right Column: Interactive Workflow Preview + 2x2 Discovery Grid */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            className="space-y-3.5 lg:col-span-5"
+          >
+            <AnimatedLifecyclePreview />
+
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                {
+                  title: 'Hackathons',
+                  subtitle: 'Teams & judging',
+                  to: '/explore?type=hackathon',
+                  icon: Trophy,
+                  accent: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
+                },
+                {
+                  title: 'Workshops',
+                  subtitle: 'Slots & labs',
+                  to: '/explore?type=workshop',
+                  icon: Cpu,
+                  accent: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+                },
+                {
+                  title: 'Campus Maps',
+                  subtitle: 'Interactive pins',
+                  to: '/explore?mode=offline',
+                  icon: MapPin,
+                  accent: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+                },
+                {
+                  title: 'Verify Cert',
+                  subtitle: 'Authenticity check',
+                  to: '/verify',
+                  icon: ShieldCheck,
+                  accent: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+                },
+              ].map((tile) => (
+                <Link
+                  key={tile.title}
+                  to={tile.to}
+                  className="group flex items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                >
+                  <div
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tile.accent}`}
+                  >
+                    <tile.icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-foreground group-hover:text-primary">
+                      {tile.title}
+                    </h3>
+                    <p className="truncate text-[11px] text-muted-foreground">{tile.subtitle}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* Live Discovery Feed with Unstop-Style Category Tabs */}
+      {/* Live Discovery Feed with Category Tabs */}
       <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6">
         <div className="flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">Live Events & Opportunities</h2>
+            <h2 className="text-2xl font-bold tracking-tight">Live Events &amp; Opportunities</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Synced directly from Cloud Firestore — only real, organizer-published events appear here.
             </p>
@@ -385,7 +520,7 @@ export function HomePage() {
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Link to="/organizer/create-event">
-                    <Button>Create & Publish Event</Button>
+                    <Button>Create &amp; Publish Event</Button>
                   </Link>
                   {feedTab !== 'all' && (
                     <Button variant="outline" onClick={() => setFeedTab('all')}>
@@ -442,16 +577,24 @@ export function HomePage() {
                 title: 'Judge, Report & Certify',
                 desc: 'Conduct blind multi-judge scoring, export live Excel/PDF reports, and issue QR-verifiable certificates.',
               },
-            ].map((item) => (
-              <Card key={item.step} className="bg-card">
-                <CardContent className="p-6">
-                  <span className="inline-flex rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{item.desc}</p>
-                </CardContent>
-              </Card>
+            ].map((item, idx) => (
+              <motion.div
+                key={item.step}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.35, delay: idx * 0.08 }}
+              >
+                <Card className="h-full bg-card">
+                  <CardContent className="p-6">
+                    <span className="inline-flex rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                      STEP {item.step}
+                    </span>
+                    <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
+                    <p className="mt-1.5 text-sm text-muted-foreground">{item.desc}</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -492,14 +635,21 @@ export function HomePage() {
               title: 'Modular Per-Event Toolkit',
               desc: 'Enable slots, grievances, budgets, sponsors, equipment inventory, and meal coupons as needed.',
             },
-          ].map((feat) => (
-            <div key={feat.title} className="rounded-2xl border bg-card p-5 shadow-sm">
+          ].map((feat, idx) => (
+            <motion.div
+              key={feat.title}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.3, delay: idx * 0.05 }}
+              className="rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+            >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <feat.icon className="h-5 w-5" />
               </div>
               <h3 className="mt-3 font-semibold">{feat.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{feat.desc}</p>
-            </div>
+            </motion.div>
           ))}
         </div>
       </section>
@@ -541,9 +691,9 @@ export function HomePage() {
             <div>
               <div className="flex items-center gap-2 text-primary">
                 <Code2 className="h-5 w-5" />
-                <span className="text-sm font-semibold">About OpenVenue & Open Source</span>
+                <span className="text-sm font-semibold">About OpenVenue &amp; Open Source</span>
               </div>
-              <h3 className="mt-2 text-xl font-bold">Origin & Community Contributions</h3>
+              <h3 className="mt-2 text-xl font-bold">Origin &amp; Community Contributions</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 Born out of managing the Techfest IIT Bombay Robotics Workshop at Government
                 Polytechnic Mumbai, OpenVenue empowers student clubs, colleges, and tech communities
