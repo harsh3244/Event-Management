@@ -35,6 +35,11 @@ export function ProtectedRoute({
     return <Navigate to={`/login?redirect=${redirect}`} replace />
   }
 
+  if (!profile) {
+    const redirect = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/signup?reason=no-account&redirect=${redirect}`} replace />
+  }
+
   if (isSuspended) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center p-6 text-center">

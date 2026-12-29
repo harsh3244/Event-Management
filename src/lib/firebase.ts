@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app'
 import {
   getAuth,
   GoogleAuthProvider,
+  GithubAuthProvider,
   connectAuthEmulator,
   browserLocalPersistence,
   browserSessionPersistence,
@@ -24,6 +25,10 @@ export const auth = getAuth(firebaseApp)
 export const db = getFirestore(firebaseApp)
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
+
+export const githubProvider = new GithubAuthProvider()
+githubProvider.addScope('read:user')
+githubProvider.addScope('user:email')
 
 export const isStorageEnabled = import.meta.env.VITE_FIREBASE_STORAGE_ENABLED === 'true'
 export const storage: FirebaseStorage | null = isStorageEnabled ? getStorage(firebaseApp) : null

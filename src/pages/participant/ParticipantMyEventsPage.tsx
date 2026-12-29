@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
+  Edit3,
   Bookmark,
   ExternalLink,
   Image,
@@ -18,7 +19,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog, EmptyState, Modal, Skeleton } from '@/components/ui/feedback'
 import { Input, Label, Select, Textarea } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
-import { cancelRegistrationAndPromote, fetchParticipantRegistrations } from '@/services/registrations'
+import {
+  cancelRegistrationAndPromote,
+  fetchParticipantRegistrations,
+  updateParticipantRegistrationDetails,
+} from '@/services/registrations'
 import {
   createGrievanceTicket,
   subscribeEventCollection,
@@ -60,6 +65,14 @@ export function ParticipantMyEventsPage() {
     priority: 'Medium' as 'Low' | 'Medium' | 'High' | 'Critical',
   })
   const [fbForm, setFbForm] = useState({ rating: 5, comments: '' })
+  const [editTarget, setEditTarget] = useState<{ eventId: string; title: string } | null>(null)
+  const [editForm, setEditForm] = useState({
+    mobile: '',
+    college: '',
+    department: '',
+    year: '',
+    enrollmentNo: '',
+  })
 
   const loadData = async () => {
     if (!user) return
@@ -223,17 +236,36 @@ export function ParticipantMyEventsPage() {
                       </Button>
                     </Link>
                     {reg.status !== 'cancelled' && reg.status !== 'rejected' && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        onClick={() =>
-                          setCancelTarget({ eventId: event.id, regId: reg.id, title: event.title })
-                        }
-                      >
-                        <XCircle className="h-4 w-4" />
-                        Cancel
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditTarget({ eventId: event.id, title: event.title })
+                            setEditForm({
+                              mobile: reg.mobile || '',
+                              college: reg.college || '',
+                              department: reg.department || '',
+                              year: reg.year || '',
+                              enrollmentNo: reg.enrollmentNo || '',
+                            })
+                          }}
+                        >
+                          <Edit3 className="h-4 w-4" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() =>
+                            setCancelTarget({ eventId: event.id, regId: reg.id, title: event.title })
+                          }
+                        >
+                          <XCircle className="h-4 w-4" />
+                          Cancel
+                        </Button>
+                      </>
                     )}
                   </div>
                 </CardContent>
@@ -498,6 +530,69 @@ export function ParticipantMyEventsPage() {
             )}
           </div>
         )}
+      </Modal>
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={`Edit Registration: ${editTarget?.title || ''}`}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!editTarget || !user) return
+            try {
+              await updateParticipantRegistrationDetails(editTarget.eventId, user.uid, editForm)
+              toast.success('Registration details updated')
+              setEditTarget(null)
+              await loadData()
+            } catch (err) {
+              toast.error((err as Error).message)
+            }
+          }}
+          className="grid gap-3 sm:grid-cols-2"
+        >
+          <div className="space-y-1">
+            <Label>Mobile</Label>
+            <Input
+              value={editForm.mobile}
+              onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>College / Organization</Label>
+            <Input
+              value={editForm.college}
+              onChange={(e) => setEditForm({ ...editForm, college: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Department</Label>
+            <Input
+              value={editForm.department}
+              onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Year of Study</Label>
+            <Input
+              value={editForm.year}
+              onChange={(e) => setEditForm({ ...editForm, year: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label>Enrollment / Reference No</Label>
+            <Input
+              value={editForm.enrollmentNo}
+              onChange={(e) => setEditForm({ ...editForm, enrollmentNo: e.target.value })}
+            />
+          </div>
+          <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Updates</Button>
+          </div>
+        </form>
       </Modal>
     </WorkspaceLayout>
   )

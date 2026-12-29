@@ -1,55 +1,96 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Loader2, Mail, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Github,
+  Info,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
 import { OpenVenueLogo } from '@/components/brand/Logo'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Label } from '@/components/ui/input'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth, type OAuthProviderKey } from '@/contexts/AuthContext'
 import { acceptStaffInvite } from '@/services/teamTasks'
 import { doc, getDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 
+function GoogleIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+      />
+    </svg>
+  )
+}
+
 export function LoginPage() {
-  const { signInWithGoogle, signInEmail, user } = useAuth()
+  const { loginWithProvider, user, profile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = searchParams.get('redirect') || '/participant/dashboard'
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
+  const [busyProvider, setBusyProvider] = useState<OAuthProviderKey | null>(null)
 
   useEffect(() => {
-    if (user) navigate(redirect, { replace: true })
-  }, [user, navigate, redirect])
-
-  const handleEmailLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSubmitting(true)
-    try {
-      await signInEmail(email, password, rememberMe)
-      toast.success('Signed in successfully')
-      navigate(redirect, { replace: true })
-    } catch (err) {
-      toast.error((err as Error).message)
-    } finally {
-      setSubmitting(false)
+    if (user && profile) {
+      navigate(
+        profile.onboardingCompleted === false
+          ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
+          : redirect,
+        { replace: true },
+      )
     }
-  }
+  }, [user, profile, navigate, redirect])
 
-  const handleGoogle = async () => {
-    setSubmitting(true)
+  const handleLogin = async (provider: OAuthProviderKey) => {
+    setBusyProvider(provider)
     try {
-      await signInWithGoogle(rememberMe)
-      toast.success('Signed in with Google')
-      navigate(redirect, { replace: true })
+      const outcome = await loginWithProvider(provider, rememberMe, redirect)
+      if (outcome.status === 'no-account') {
+        toast.info(
+          'No OpenVenue account found for this login. Porting you to Create Account...',
+        )
+        navigate(
+          `/signup?reason=no-account&provider=${outcome.provider}&email=${encodeURIComponent(outcome.email)}&redirect=${encodeURIComponent(redirect)}`,
+          { replace: true },
+        )
+        return
+      }
+      if (outcome.status === 'authenticated') {
+        toast.success('Signed in successfully')
+        navigate(
+          outcome.isNewProfile
+            ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
+            : redirect,
+          { replace: true },
+        )
+      }
     } catch (err) {
       toast.error((err as Error).message)
     } finally {
-      setSubmitting(false)
+      setBusyProvider(null)
     }
   }
 
@@ -57,97 +98,73 @@ export function LoginPage() {
     <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
         <Link to="/">
-          <OpenVenueLogo showTagline className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300" />
+          <OpenVenueLogo
+            showTagline
+            className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300"
+          />
         </Link>
         <div className="space-y-4">
           <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-            One platform. Every event.
+            Verified Provider Sign-In
           </span>
           <h2 className="text-3xl font-bold leading-tight">
             Trusted registration passes, schedules, and verified certificates.
           </h2>
           <p className="text-sm text-slate-300">
-            Sign in once to participate in hackathons and workshops or switch into your Organizer
-            Workspace to run events end-to-end.
+            Sign in with Google or GitHub. If you don&apos;t have an OpenVenue account yet, we will
+            port you directly to account creation and profile setup.
           </p>
         </div>
         <p className="text-xs text-slate-400">
           Built with love by Harshvardhan Hajgude · Open Source | Free to Use
         </p>
       </div>
+
       <div className="flex flex-col items-center justify-center p-4 sm:p-8">
         <Link to="/" className="mb-6 lg:hidden">
           <OpenVenueLogo showTagline />
         </Link>
         <Card className="w-full max-w-md shadow-md">
-        <CardHeader>
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>Sign in to manage registrations, passes, or events.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogle}
-            disabled={submitting}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              />
-            </svg>
-            Continue with Google
-          </Button>
+          <CardHeader>
+            <CardTitle className="text-xl">Sign in to OpenVenue</CardTitle>
+            <CardDescription>
+              Use your existing Google or GitHub account to access your workspace.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full justify-center"
+              onClick={() => handleLogin('google')}
+              disabled={busyProvider !== null}
+            >
+              {busyProvider === 'google' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              Continue with Google
+            </Button>
 
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t" />
-            <span className="mx-3 text-xs uppercase text-muted-foreground">or email</span>
-            <div className="flex-grow border-t" />
-          </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full justify-center"
+              onClick={() => handleLogin('github')}
+              disabled={busyProvider !== null}
+            >
+              {busyProvider === 'github' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Github className="h-4 w-4" />
+              )}
+              Continue with GitHub
+            </Button>
 
-          <form onSubmit={handleEmailLogin} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="login-email">Email</Label>
-              <Input
-                id="login-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@college.edu"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Password</Label>
-                <Link to="/forgot-password" className="text-xs text-primary hover:underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="login-password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
               <input
                 type="checkbox"
                 checked={rememberMe}
@@ -156,58 +173,70 @@ export function LoginPage() {
               />
               Keep me signed in on this device
             </label>
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Sign In
-            </Button>
-          </form>
 
-          <p className="text-center text-sm text-muted-foreground">
-            New to OpenVenue?{' '}
-            <Link
-              to={`/signup?redirect=${encodeURIComponent(redirect)}`}
-              className="font-medium text-primary hover:underline"
-            >
-              Create an account
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+            <div className="rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Don&apos;t have an account yet?</p>
+              <p className="mt-0.5">
+                If you try logging in without an OpenVenue account, you will be routed to Create
+                Account to authorize Google or GitHub and complete a quick profile setup.
+              </p>
+            </div>
+
+            <p className="text-center text-sm text-muted-foreground">
+              New to OpenVenue?{' '}
+              <Link
+                to={`/signup?redirect=${encodeURIComponent(redirect)}`}
+                className="font-medium text-primary hover:underline"
+              >
+                Create an account
+              </Link>
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   )
 }
 
 export function SignupPage() {
-  const { signInWithGoogle, signUpEmail, user } = useAuth()
+  const { createAccountWithProvider, user, profile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = searchParams.get('redirect') || '/participant/dashboard'
+  const reason = searchParams.get('reason')
+  const suggestedProvider = searchParams.get('provider')
+  const attemptedEmail = searchParams.get('email')
 
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [busyProvider, setBusyProvider] = useState<OAuthProviderKey | null>(null)
 
   useEffect(() => {
-    if (user) navigate(`/onboarding?redirect=${encodeURIComponent(redirect)}`, { replace: true })
-  }, [user, navigate, redirect])
-
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (password.length < 6) {
-      toast.error('Password must be at least 6 characters.')
-      return
+    if (user && profile) {
+      navigate(
+        profile.onboardingCompleted === false
+          ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
+          : redirect,
+        { replace: true },
+      )
     }
-    setSubmitting(true)
+  }, [user, profile, navigate, redirect])
+
+  const handleSignup = async (provider: OAuthProviderKey) => {
+    setBusyProvider(provider)
     try {
-      await signUpEmail(fullName, email, password)
-      toast.success('Account created! Verification email sent.')
-      navigate(`/onboarding?redirect=${encodeURIComponent(redirect)}`, { replace: true })
+      const outcome = await createAccountWithProvider(provider, true, redirect)
+      if (outcome.status === 'authenticated') {
+        toast.success('Account ready! Let’s complete a few quick profile questions.')
+        navigate(
+          outcome.isNewProfile
+            ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
+            : redirect,
+          { replace: true },
+        )
+      }
     } catch (err) {
       toast.error((err as Error).message)
     } finally {
-      setSubmitting(false)
+      setBusyProvider(null)
     }
   }
 
@@ -215,192 +244,138 @@ export function SignupPage() {
     <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
         <Link to="/">
-          <OpenVenueLogo showTagline className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300" />
+          <OpenVenueLogo
+            showTagline
+            className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300"
+          />
         </Link>
         <div className="space-y-4">
           <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-            One platform. Every event.
+            2-Step Account Setup
           </span>
           <h2 className="text-3xl font-bold leading-tight">
-            Trusted registration passes, schedules, and verified certificates.
+            Create your account with Google or GitHub, then answer a few quick questions.
           </h2>
           <p className="text-sm text-slate-300">
-            Sign in once to participate in hackathons and workshops or switch into your Organizer
-            Workspace to run events end-to-end.
+            One unified OpenVenue account lets you join hackathons and workshops as a participant
+            or switch workspaces to host your own events.
           </p>
         </div>
         <p className="text-xs text-slate-400">
           Built with love by Harshvardhan Hajgude · Open Source | Free to Use
         </p>
       </div>
+
       <div className="flex flex-col items-center justify-center p-4 sm:p-8">
         <Link to="/" className="mb-6 lg:hidden">
           <OpenVenueLogo showTagline />
         </Link>
         <Card className="w-full max-w-md shadow-md">
-        <CardHeader>
-          <CardTitle className="text-xl">Create your OpenVenue account</CardTitle>
-          <CardDescription>
-            Participate in events, claim passes, or organize your own campus festival.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={async () => {
-              setSubmitting(true)
-              try {
-                await signInWithGoogle(true)
-              } catch (err) {
-                toast.error((err as Error).message)
-              } finally {
-                setSubmitting(false)
-              }
-            }}
-            disabled={submitting}
-          >
-            Continue with Google
-          </Button>
+          <CardHeader>
+            <CardTitle className="text-xl">Create your OpenVenue account</CardTitle>
+            <CardDescription>
+              Account creation is verified exclusively via Google or GitHub.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {reason === 'no-account' && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-xs">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-semibold text-foreground">
+                    No OpenVenue account found{attemptedEmail ? ` for ${attemptedEmail}` : ''}
+                  </p>
+                  <p className="mt-0.5 text-muted-foreground">
+                    Authorize with{' '}
+                    <strong className="capitalize">{suggestedProvider || 'Google or GitHub'}</strong>{' '}
+                    below to create your account and answer quick profile questions.
+                  </p>
+                </div>
+              </div>
+            )}
 
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t" />
-            <span className="mx-3 text-xs uppercase text-muted-foreground">or email</span>
-            <div className="flex-grow border-t" />
-          </div>
-
-          <form onSubmit={handleSignup} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="signup-name">Full Name</Label>
-              <Input
-                id="signup-name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Aarav Sharma"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="signup-email">Email</Label>
-              <Input
-                id="signup-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="aarav@college.edu"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="signup-password">Password</Label>
-              <Input
-                id="signup-password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create Account
-            </Button>
-          </form>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Link
-              to={`/login?redirect=${encodeURIComponent(redirect)}`}
-              className="font-medium text-primary hover:underline"
+            <Button
+              type="button"
+              size="lg"
+              variant={suggestedProvider === 'google' ? 'default' : 'outline'}
+              className="w-full justify-center"
+              onClick={() => handleSignup('google')}
+              disabled={busyProvider !== null}
             >
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+              {busyProvider === 'google' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              Create Account with Google
+            </Button>
+
+            <Button
+              type="button"
+              size="lg"
+              variant={suggestedProvider === 'github' ? 'default' : 'outline'}
+              className="w-full justify-center"
+              onClick={() => handleSignup('github')}
+              disabled={busyProvider !== null}
+            >
+              {busyProvider === 'github' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Github className="h-4 w-4" />
+              )}
+              Create Account with GitHub
+            </Button>
+
+            <p className="text-center text-xs text-muted-foreground">
+              Next step after authorization: quick profile questions (name, college/org,
+              interests).
+            </p>
+
+            <p className="text-center text-sm text-muted-foreground">
+              Already have an account?{' '}
+              <Link
+                to={`/login?redirect=${encodeURIComponent(redirect)}`}
+                className="font-medium text-primary hover:underline"
+              >
+                Sign in
+              </Link>
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   )
 }
 
-export function ForgotPasswordPage() {
-  const { sendPasswordReset } = useAuth()
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const [loading, setLoading] = useState(false)
+const INTEREST_OPTIONS = [
+  'Hackathons',
+  'Robotics & IoT',
+  'AI & Machine Learning',
+  'Web & Mobile Dev',
+  'Workshops',
+  'Coding Contests',
+  'Design & Product',
+  'Cultural & Sports',
+]
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    try {
-      await sendPasswordReset(email)
-      setSent(true)
-      toast.success('Password reset link sent!')
-    } catch (err) {
-      toast.error((err as Error).message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
-      <Link to="/" className="mb-6">
-        <OpenVenueLogo />
-      </Link>
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
-          <CardDescription>
-            Enter your account email and we will send a Firebase password reset link.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sent ? (
-            <div className="space-y-4 text-center">
-              <Mail className="mx-auto h-10 w-10 text-primary" />
-              <p className="text-sm text-muted-foreground">
-                Check your inbox at <strong>{email}</strong> for password reset instructions.
-              </p>
-              <Link to="/login">
-                <Button className="w-full">Back to Sign In</Button>
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="reset-email">Email Address</Label>
-                <Input
-                  id="reset-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@college.edu"
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Sending...' : 'Send Reset Link'}
-              </Button>
-              <Link to="/login" className="block text-center text-xs text-primary hover:underline">
-                Return to Sign In
-              </Link>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
+const ROLE_OPTIONS = [
+  'College Student',
+  'Developer / Builder',
+  'Event Organizer',
+  'Faculty / Mentor',
+  'Industry Professional',
+]
 
 export function OnboardingPage() {
   const { user, profile, saveUserProfile } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = searchParams.get('redirect') || '/participant/dashboard'
+
+  const [step, setStep] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(profile?.interests || [])
+  const [roleTag, setRoleTag] = useState('College Student')
 
   const [form, setForm] = useState({
     fullName: profile?.fullName || user?.displayName || '',
@@ -413,12 +388,10 @@ export function OnboardingPage() {
     state: profile?.state || '',
     country: profile?.country || 'India',
     skills: (profile?.skills || []).join(', '),
-    interests: (profile?.interests || []).join(', '),
     linkedinUrl: profile?.linkedinUrl || '',
     githubUrl: profile?.githubUrl || '',
     portfolioUrl: profile?.portfolioUrl || '',
   })
-  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (profile) {
@@ -434,19 +407,27 @@ export function OnboardingPage() {
         state: profile.state || prev.state,
         country: profile.country || prev.country,
       }))
+      if (profile.interests?.length) setSelectedInterests(profile.interests)
     }
   }, [profile])
 
+  const toggleInterest = (tag: string) => {
+    setSelectedInterests((prev) =>
+      prev.includes(tag) ? prev.filter((i) => i !== tag) : [...prev, tag],
+    )
+  }
+
   const submitOnboarding = async (skipOptional: boolean) => {
     if (!form.fullName.trim()) {
-      toast.error('Full name is required.')
+      toast.error('Please enter your full name.')
+      setStep(0)
       return
     }
     setSaving(true)
     try {
       await saveUserProfile({
         fullName: form.fullName.trim(),
-        email: user?.email || '',
+        email: (user?.email || '').toLowerCase(),
         photoURL: form.photoURL.trim(),
         ...(skipOptional
           ? {}
@@ -454,7 +435,7 @@ export function OnboardingPage() {
               mobile: form.mobile.trim(),
               organization: form.organization.trim(),
               department: form.department.trim(),
-              yearOfStudy: form.yearOfStudy.trim(),
+              yearOfStudy: form.yearOfStudy.trim() || roleTag,
               city: form.city.trim(),
               state: form.state.trim(),
               country: form.country.trim(),
@@ -462,17 +443,14 @@ export function OnboardingPage() {
                 .split(',')
                 .map((s) => s.trim())
                 .filter(Boolean),
-              interests: form.interests
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean),
+              interests: selectedInterests,
               linkedinUrl: form.linkedinUrl.trim(),
               githubUrl: form.githubUrl.trim(),
               portfolioUrl: form.portfolioUrl.trim(),
             }),
         onboardingCompleted: true,
       })
-      toast.success('Profile saved!')
+      toast.success('Profile completed! Welcome to OpenVenue.')
       navigate(redirect, { replace: true })
     } catch (err) {
       toast.error((err as Error).message)
@@ -482,155 +460,237 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
         <OpenVenueLogo />
         <Button variant="ghost" size="sm" onClick={() => submitOnboarding(true)} disabled={saving}>
-          Skip optional fields
+          Skip optional questions
         </Button>
       </div>
-      <Card>
+
+      <Card className="shadow-md">
         <CardHeader>
-          <CardTitle>Complete your OpenVenue profile</CardTitle>
+          <div className="flex items-center justify-between">
+            <Badge variant="outline">Question {step + 1} of 3</Badge>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Quick Profile Setup
+            </span>
+          </div>
+          <CardTitle className="mt-2">
+            {step === 0
+              ? 'Who are you and where are you from?'
+              : step === 1
+                ? 'Academic & contact details (optional)'
+                : 'What events interest you most?'}
+          </CardTitle>
           <CardDescription>
-            This saves time when registering for hackathons, workshops, and college events.
+            {step === 0
+              ? 'Tell us your name and college or organization so event passes auto-fill.'
+              : step === 1
+                ? 'Helps organizers allocate workshop slots and verify student eligibility.'
+                : 'Pick your interests and add optional social links.'}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              submitOnboarding(false)
-            }}
-            className="grid gap-4 sm:grid-cols-2"
-          >
-            <div className="space-y-1.5">
-              <Label>Full Name *</Label>
-              <Input
-                required
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input disabled value={user?.email || ''} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Mobile Number</Label>
-              <Input
-                value={form.mobile}
-                onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                placeholder="+91 98765 43210"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Profile Photo URL</Label>
-              <Input
-                value={form.photoURL}
-                onChange={(e) => setForm({ ...form, photoURL: e.target.value })}
-                placeholder="https://..."
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>College / Organization</Label>
-              <Input
-                value={form.organization}
-                onChange={(e) => setForm({ ...form, organization: e.target.value })}
-                placeholder="Government Polytechnic Mumbai"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Department</Label>
-              <Input
-                value={form.department}
-                onChange={(e) => setForm({ ...form, department: e.target.value })}
-                placeholder="CO / IT / AIML / Robotics"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Year of Study</Label>
-              <Input
-                value={form.yearOfStudy}
-                onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
-                placeholder="Second Year / Final Year / Working"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>City</Label>
-              <Input
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-                placeholder="Mumbai"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>State</Label>
-              <Input
-                value={form.state}
-                onChange={(e) => setForm({ ...form, state: e.target.value })}
-                placeholder="Maharashtra"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Country</Label>
-              <Input
-                value={form.country}
-                onChange={(e) => setForm({ ...form, country: e.target.value })}
-                placeholder="India"
-              />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Skills (comma-separated)</Label>
-              <Input
-                value={form.skills}
-                onChange={(e) => setForm({ ...form, skills: e.target.value })}
-                placeholder="React, TypeScript, Robotics, ROS2, Embedded C"
-              />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Interests (comma-separated)</Label>
-              <Input
-                value={form.interests}
-                onChange={(e) => setForm({ ...form, interests: e.target.value })}
-                placeholder="Hackathons, AI, Hardware, Design"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>LinkedIn URL</Label>
-              <Input
-                value={form.linkedinUrl}
-                onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
-                placeholder="https://linkedin.com/in/..."
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>GitHub URL</Label>
-              <Input
-                value={form.githubUrl}
-                onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
-                placeholder="https://github.com/..."
-              />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Portfolio URL</Label>
-              <Input
-                value={form.portfolioUrl}
-                onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
-                placeholder="https://..."
-              />
-            </div>
 
-            <div className="flex justify-end gap-3 pt-2 sm:col-span-2">
-              <Button type="button" variant="outline" onClick={() => submitOnboarding(true)}>
-                Skip for now
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save & Continue'}
+        <CardContent className="space-y-5">
+          {step === 0 && (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Full Name *</Label>
+                  <Input
+                    required
+                    value={form.fullName}
+                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                    placeholder="Your full name"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Email (verified via provider)</Label>
+                  <Input disabled value={user?.email || ''} />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>What best describes you?</Label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {ROLE_OPTIONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRoleTag(r)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        roleTag === r
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'bg-background text-muted-foreground hover:border-primary/40'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>College / Organization</Label>
+                <Input
+                  value={form.organization}
+                  onChange={(e) => setForm({ ...form, organization: e.target.value })}
+                  placeholder="e.g. Government Polytechnic Mumbai"
+                />
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Department / Branch</Label>
+                <Input
+                  value={form.department}
+                  onChange={(e) => setForm({ ...form, department: e.target.value })}
+                  placeholder="AIML / CO / IT / Mechanical"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Year of Study / Role</Label>
+                <Input
+                  value={form.yearOfStudy}
+                  onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
+                  placeholder="Second Year / Final Year"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Mobile Number</Label>
+                <Input
+                  value={form.mobile}
+                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                  placeholder="+91 98765 43210"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>City</Label>
+                <Input
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder="Mumbai"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>State</Label>
+                <Input
+                  value={form.state}
+                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  placeholder="Maharashtra"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Country</Label>
+                <Input
+                  value={form.country}
+                  onChange={(e) => setForm({ ...form, country: e.target.value })}
+                  placeholder="India"
+                />
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Select your event interests</Label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {INTEREST_OPTIONS.map((tag) => {
+                    const active = selectedInterests.includes(tag)
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleInterest(tag)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'bg-background text-muted-foreground hover:border-primary/40'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Skills (comma-separated)</Label>
+                <Input
+                  value={form.skills}
+                  onChange={(e) => setForm({ ...form, skills: e.target.value })}
+                  placeholder="React, Robotics, Embedded C, Python"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label>GitHub URL</Label>
+                  <Input
+                    value={form.githubUrl}
+                    onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
+                    placeholder="https://github.com/..."
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>LinkedIn URL</Label>
+                  <Input
+                    value={form.linkedinUrl}
+                    onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                    placeholder="https://linkedin.com/in/..."
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Portfolio URL</Label>
+                  <Input
+                    value={form.portfolioUrl}
+                    onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
+                    placeholder="https://..."
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={step === 0}
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+
+            {step < 2 ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  if (step === 0 && !form.fullName.trim()) {
+                    toast.error('Please enter your full name.')
+                    return
+                  }
+                  setStep((s) => s + 1)
+                }}
+              >
+                Continue
                 <ArrowRight className="h-4 w-4" />
               </Button>
-            </div>
-          </form>
+            ) : (
+              <Button type="button" onClick={() => submitOnboarding(false)} disabled={saving}>
+                {saving ? 'Saving...' : 'Complete Profile'}
+                <CheckCircle2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -707,7 +767,11 @@ export function InviteAcceptPage() {
           ) : (
             <p className="text-sm text-muted-foreground">Loading invitation details...</p>
           )}
-          <Button className="w-full" onClick={handleAccept} disabled={accepting || !inviteInfo || Boolean(error)}>
+          <Button
+            className="w-full"
+            onClick={handleAccept}
+            disabled={accepting || !inviteInfo || Boolean(error)}
+          >
             <CheckCircle2 className="h-4 w-4" />
             {accepting ? 'Accepting...' : 'Accept Invitation'}
           </Button>

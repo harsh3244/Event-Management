@@ -355,7 +355,7 @@ export function WorkspaceLayout({
   mode: WorkspaceMode
   children: React.ReactNode
 }) {
-  const { user, profile, isSuperAdmin, logout, resendVerification } = useAuth()
+  const { user, profile, isSuperAdmin, logout } = useAuth()
   const { theme, toggleTheme, setWorkspace, isOnline, pendingAttendance } = useAppStore()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -377,19 +377,6 @@ export function WorkspaceLayout({
           <WifiOff className="h-3.5 w-3.5" />
           Offline mode active
           {pendingAttendance.length > 0 && ` · ${pendingAttendance.length} pending check-in(s) queued`}
-        </div>
-      )}
-
-      {user && !user.emailVerified && user.providerData.some((p) => p.providerId === 'password') && (
-        <div className="no-print flex flex-wrap items-center justify-center gap-2 border-b bg-primary/10 px-4 py-2 text-xs">
-          <span>Please verify your email address ({user.email}).</span>
-          <button
-            type="button"
-            className="font-semibold text-primary underline"
-            onClick={() => resendVerification()}
-          >
-            Resend verification email
-          </button>
         </div>
       )}
 

@@ -146,6 +146,17 @@ export async function registerForEvent(params: {
       updatedAt: serverTimestamp(),
     })
 
+    tx.set(
+      doc(db, 'users', uid, 'myRegistrations', event.id),
+      {
+        eventId: event.id,
+        registrationId,
+        status,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    )
+
     return newReg
   })
 
@@ -630,22 +641,50 @@ export async function autoAllocateSlots(
   return assigned
 }
 
-export async function fetchParticipantRegistrations(uid: string): Promise<Array<{ event: OpenVenueEvent; reg: RegistrationRecord }>> {
-  const pubSnap = await getDocs(collection(db, 'publicEvents'))
+export async function updateParticipantRegistrationDetails(
+  eventId: string,
+  uid: string,
+  patch: {
+    mobile?: string
+    college?: string
+    department?: string
+    year?: string
+    enrollmentNo?: string
+  },
+): Promise<void> {
+  await updateDoc(doc(db, 'events', eventId, 'registrations', uid), {
+    ...patch,
+    updatedAt: serverTimestamp(),
+  })
+}
+
+export async function fetchParticipantRegistrations(
+  uid: string,
+): Promise<Array<{ event: OpenVenueEvent; reg: RegistrationRecord }>> {
+  const myRegsSnap = await getDocs(collection(db, 'users', uid, 'myRegistrations'))
+  const eventIds = new Set(myRegsSnap.docs.map((d) => d.id))
+
+  // Fallback check on published publicEvents in case of legacy/manual UID-linked docs
+  if (eventIds.size === 0) {
+    const pubSnap = await getDocs(
+      query(collection(db, 'publicEvents'), where('visibility', '==', 'public'), limit(50)),
+    ).catch(() => null)
+    pubSnap?.docs.forEach((d) => eventIds.add(d.id))
+  }
+
   const results: Array<{ event: OpenVenueEvent; reg: RegistrationRecord }> = []
   await Promise.all(
-    pubSnap.docs.map(async (evDoc) => {
+    Array.from(eventIds).map(async (eventId) => {
       try {
-        const regSnap = await getDoc(doc(db, 'events', evDoc.id, 'registrations', uid))
+        const regSnap = await getDoc(doc(db, 'events', eventId, 'registrations', uid))
         if (regSnap.exists()) {
-          const fullEv = await getDoc(doc(db, 'events', evDoc.id))
-          const evData = fullEv.exists()
-            ? ({ id: fullEv.id, ...(fullEv.data() as Omit<OpenVenueEvent, 'id'>) })
-            : ({ id: evDoc.id, ...(evDoc.data() as Omit<OpenVenueEvent, 'id'>) } as OpenVenueEvent)
-          results.push({
-            event: evData,
-            reg: { id: regSnap.id, ...(regSnap.data() as Omit<RegistrationRecord, 'id'>) },
-          })
+          const fullEv = await getDoc(doc(db, 'events', eventId))
+          if (fullEv.exists()) {
+            results.push({
+              event: { id: fullEv.id, ...(fullEv.data() as Omit<OpenVenueEvent, 'id'>) },
+              reg: { id: regSnap.id, ...(regSnap.data() as Omit<RegistrationRecord, 'id'>) },
+            })
+          }
         }
       } catch {
         // Ignore inaccessible events

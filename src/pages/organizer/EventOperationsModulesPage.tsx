@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   Boxes,
@@ -6,6 +7,7 @@ import {
   Handshake,
   Image,
   Settings,
+  Trash2,
   Truck,
   Utensils,
   CheckCircle2,
@@ -13,8 +15,10 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/feedback'
 import { Input, Label, Select } from '@/components/ui/input'
-import { updateEventFields } from '@/services/events'
+import { useAuth } from '@/contexts/AuthContext'
+import { deleteEventByOwner, updateEventFields } from '@/services/events'
 import { subscribeEventCollection } from '@/services/modules'
 import { subscribeEventRegistrations } from '@/services/registrations'
 import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
@@ -39,6 +43,7 @@ export function EventOperationsModulesPage() {
   const [invForm, setInvForm] = useState({ name: '', totalQty: 1, assignedTo: '' })
   const [couponRegId, setCouponRegId] = useState('')
   const [couponMeal, setCouponMeal] = useState<'breakfast' | 'lunch' | 'dinner'>('lunch')
+  const [travelForm, setTravelForm] = useState({ pickupPoint: '', roomAllocation: '', notes: '' })
   const [galForm, setGalForm] = useState({ url: '', caption: '', category: 'Highlights', visibility: 'public' })
 
   useEffect(() => {
@@ -328,20 +333,41 @@ export function EventOperationsModulesPage() {
             <CardHeader>
               <CardTitle>Accommodation & Transport Allocations</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <Button
-                size="sm"
-                onClick={() => {
-                  const pt = window.prompt('Pickup Point / Hostel Block:')
-                  const room = window.prompt('Room Allocation:')
-                  if (pt) addItem('travel', { pickupPoint: pt, roomAllocation: room || '', notes: '' }, () => undefined)
+            <CardContent className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  addItem('travel', travelForm, () =>
+                    setTravelForm({ pickupPoint: '', roomAllocation: '', notes: '' }),
+                  )
                 }}
+                className="grid gap-2 sm:grid-cols-4"
               >
-                Add Travel / Room Record
-              </Button>
+                <Input
+                  required
+                  placeholder="Pickup Point / Hostel Block"
+                  value={travelForm.pickupPoint}
+                  onChange={(e) => setTravelForm({ ...travelForm, pickupPoint: e.target.value })}
+                />
+                <Input
+                  placeholder="Room Allocation"
+                  value={travelForm.roomAllocation}
+                  onChange={(e) =>
+                    setTravelForm({ ...travelForm, roomAllocation: e.target.value })
+                  }
+                />
+                <Input
+                  placeholder="Notes / Arrival Time"
+                  value={travelForm.notes}
+                  onChange={(e) => setTravelForm({ ...travelForm, notes: e.target.value })}
+                />
+                <Button type="submit">Add Allocation</Button>
+              </form>
               {travel.map((t) => (
                 <div key={t.id} className="rounded-lg border p-3 text-sm">
-                  {t.pickupPoint} {t.roomAllocation ? `· Room ${t.roomAllocation}` : ''}
+                  <strong>{t.pickupPoint}</strong>{' '}
+                  {t.roomAllocation ? `· Room ${t.roomAllocation}` : ''}{' '}
+                  {t.notes ? `· ${t.notes}` : ''}
                 </div>
               ))}
             </CardContent>
@@ -406,9 +432,13 @@ export function EventOperationsModulesPage() {
 }
 
 export function EventSettingsPage() {
-  const { eventId, event, member, loading, reload } = useOrganizerEventContext()
+  const { eventId, event, member, isSuperAdmin, loading, reload } = useOrganizerEventContext()
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const [title, setTitle] = useState(event?.title || '')
   const [capacity, setCapacity] = useState(event?.capacity || 0)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [modules, setModules] = useState<EventModulesConfig>(
     event?.modules || {
       slots: true,
@@ -441,51 +471,95 @@ export function EventSettingsPage() {
     reload()
   }
 
+  const canDelete = isSuperAdmin || member?.roleId === 'owner'
+
   return (
     <EventAdminLayout event={event} member={member} loading={loading}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
-            Event Settings & Module Configuration
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label>Event Title</Label>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5 text-primary" />
+              Event Settings & Module Configuration
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Event Title</Label>
+                  <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Capacity (0 = unlimited)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={capacity}
+                    onChange={(e) => setCapacity(Number(e.target.value))}
+                  />
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label>Capacity (0 = unlimited)</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={capacity}
-                  onChange={(e) => setCapacity(Number(e.target.value))}
-                />
+              <div>
+                <Label className="mb-2 block">Enabled Modules</Label>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {(Object.keys(modules) as Array<keyof EventModulesConfig>).map((k) => (
+                    <label key={k} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                      <span className="capitalize">{k}</span>
+                      <input
+                        type="checkbox"
+                        checked={modules[k]}
+                        onChange={(e) => setModules({ ...modules, [k]: e.target.checked })}
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
-            <div>
-              <Label className="mb-2 block">Enabled Modules</Label>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {(Object.keys(modules) as Array<keyof EventModulesConfig>).map((k) => (
-                  <label key={k} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <span className="capitalize">{k}</span>
-                    <input
-                      type="checkbox"
-                      checked={modules[k]}
-                      onChange={(e) => setModules({ ...modules, [k]: e.target.checked })}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-            <Button type="submit">Save Settings</Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Button type="submit">Save Settings</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {canDelete && (
+          <Card className="border-destructive/30">
+            <CardHeader>
+              <CardTitle className="text-base text-destructive">Delete Event</CardTitle>
+              <CardDescription>
+                Permanently remove this event from public discovery and organizer workspace.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" />
+                Delete Event
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        destructive
+        loading={deleting}
+        title="Delete this event permanently?"
+        description="This removes the event document and its public listing. This action cannot be undone."
+        confirmLabel="Delete Event"
+        onConfirm={async () => {
+          if (!user) return
+          setDeleting(true)
+          try {
+            await deleteEventByOwner(eventId, event?.ownerUid || user.uid)
+            toast.success('Event deleted')
+            navigate('/organizer/events')
+          } catch (err) {
+            toast.error((err as Error).message)
+          } finally {
+            setDeleting(false)
+          }
+        }}
+      />
     </EventAdminLayout>
   )
 }

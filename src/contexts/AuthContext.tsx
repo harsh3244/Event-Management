@@ -4,23 +4,30 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  updatePassword,
-  updateProfile,
   signOut,
   deleteUser,
   reauthenticateWithPopup,
-  reauthenticateWithCredential,
-  EmailAuthProvider,
   linkWithPopup,
+  updateProfile,
+  type AuthProvider as FirebaseAuthProvider,
   type User,
 } from 'firebase/auth'
-import { doc, onSnapshot, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore'
-import { auth, db, googleProvider, configureAuthPersistence } from '@/lib/firebase'
+import { doc, getDoc, onSnapshot, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore'
+import {
+  auth,
+  db,
+  googleProvider,
+  githubProvider,
+  configureAuthPersistence,
+} from '@/lib/firebase'
 import type { UserProfile } from '@/types'
+
+export type OAuthProviderKey = 'google' | 'github'
+
+export type ProviderAuthResult =
+  | { status: 'authenticated'; isNewProfile: boolean }
+  | { status: 'no-account'; provider: OAuthProviderKey; email: string }
+  | { status: 'redirecting' }
 
 interface AuthContextValue {
   user: User | null
@@ -28,37 +35,43 @@ interface AuthContextValue {
   loading: boolean
   isSuperAdmin: boolean
   isSuspended: boolean
-  signInWithGoogle: (rememberMe?: boolean) => Promise<void>
-  signInEmail: (email: string, password: string, rememberMe?: boolean) => Promise<void>
-  signUpEmail: (fullName: string, email: string, password: string) => Promise<void>
-  resendVerification: () => Promise<void>
-  sendPasswordReset: (email: string) => Promise<void>
-  changeUserPassword: (currentPassword: string, newPassword: string) => Promise<void>
-  linkGoogleAccount: () => Promise<void>
+  loginWithProvider: (
+    provider: OAuthProviderKey,
+    rememberMe?: boolean,
+    redirectAfter?: string,
+  ) => Promise<ProviderAuthResult>
+  createAccountWithProvider: (
+    provider: OAuthProviderKey,
+    rememberMe?: boolean,
+    redirectAfter?: string,
+  ) => Promise<ProviderAuthResult>
+  linkAuthProvider: (provider: OAuthProviderKey) => Promise<void>
   saveUserProfile: (patch: Partial<UserProfile>) => Promise<void>
-  deleteAccount: (currentPassword?: string) => Promise<void>
+  deleteAccount: () => Promise<void>
   logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const REDIRECT_FLOW_KEY = 'ov_oauth_flow'
+
+function getProviderInstance(key: OAuthProviderKey): FirebaseAuthProvider {
+  return key === 'github' ? githubProvider : googleProvider
+}
+
 export function mapAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code || ''
   switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Invalid email or password. Please check your credentials and try again.'
-    case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.'
-    case 'auth/weak-password':
-      return 'Password must be at least 6 characters long.'
-    case 'auth/too-many-requests':
-      return 'Too many attempts. Please wait a few minutes and try again.'
+    case 'auth/operation-not-allowed':
+      return 'This sign-in provider is not enabled yet in Firebase Console (Authentication → Sign-in method).'
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email under another provider. Sign in with your original provider and link the second one in Profile.'
     case 'auth/popup-closed-by-user':
       return 'Sign-in window was closed before completing.'
+    case 'auth/credential-already-in-use':
+      return 'That provider account is already linked to another OpenVenue user.'
     case 'auth/requires-recent-login':
-      return 'For security, please reauthenticate before completing this action.'
+      return 'For security, please reauthenticate with your provider before completing this action.'
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection.'
     default:
@@ -72,9 +85,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
+  const handleOAuthUser = useCallback(
+    async (
+      firebaseUser: User,
+      intent: 'login' | 'signup',
+      providerKey: OAuthProviderKey,
+    ): Promise<ProviderAuthResult> => {
+      const userRef = doc(db, 'users', firebaseUser.uid)
+      const existingSnap = await getDoc(userRef)
+
+      if (intent === 'login') {
+        if (!existingSnap.exists()) {
+          const email = firebaseUser.email || ''
+          // Clean up unconfirmed auth session so user is ported to Create Account cleanly
+          await signOut(auth).catch(() => undefined)
+          return { status: 'no-account', provider: providerKey, email }
+        }
+        await setDoc(userRef, { lastLoginAt: serverTimestamp() }, { merge: true }).catch(
+          () => undefined,
+        )
+        return {
+          status: 'authenticated',
+          isNewProfile: existingSnap.data()?.onboardingCompleted !== true,
+        }
+      }
+
+      // intent === 'signup'
+      if (!existingSnap.exists()) {
+        const initial: Omit<UserProfile, 'uid'> = {
+          email: (firebaseUser.email || '').toLowerCase(),
+          fullName:
+            firebaseUser.displayName ||
+            firebaseUser.email?.split('@')[0] ||
+            'OpenVenue User',
+          photoURL: firebaseUser.photoURL || '',
+          onboardingCompleted: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }
+        await setDoc(userRef, initial, { merge: true })
+        return { status: 'authenticated', isNewProfile: true }
+      }
+
+      return {
+        status: 'authenticated',
+        isNewProfile: existingSnap.data()?.onboardingCompleted !== true,
+      }
+    },
+    [],
+  )
+
+  // Handle OAuth redirect fallback result on mount
   useEffect(() => {
-    getRedirectResult(auth).catch(() => undefined)
-  }, [])
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!result?.user) return
+        const raw = sessionStorage.getItem(REDIRECT_FLOW_KEY)
+        sessionStorage.removeItem(REDIRECT_FLOW_KEY)
+        const flow = raw
+          ? (JSON.parse(raw) as {
+              intent: 'login' | 'signup'
+              provider: OAuthProviderKey
+              redirect: string
+            })
+          : { intent: 'signup' as const, provider: 'google' as const, redirect: '/participant/dashboard' }
+
+        const outcome = await handleOAuthUser(result.user, flow.intent, flow.provider)
+        if (outcome.status === 'no-account') {
+          window.location.replace(
+            `${import.meta.env.BASE_URL}signup?reason=no-account&provider=${outcome.provider}&redirect=${encodeURIComponent(flow.redirect)}`,
+          )
+        }
+      })
+      .catch(() => {
+        sessionStorage.removeItem(REDIRECT_FLOW_KEY)
+      })
+  }, [handleOAuthUser])
 
   useEffect(() => {
     let unsubProfile: (() => void) | null = null
@@ -101,23 +187,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userRef = doc(db, 'users', firebaseUser.uid)
       unsubProfile = onSnapshot(
         userRef,
-        async (snap) => {
+        (snap) => {
           if (snap.exists()) {
             setProfile({ uid: firebaseUser.uid, ...(snap.data() as Omit<UserProfile, 'uid'>) })
-            setLoading(false)
           } else {
-            const initial: Omit<UserProfile, 'uid'> = {
-              email: firebaseUser.email || '',
-              fullName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'OpenVenue User',
-              photoURL: firebaseUser.photoURL || '',
-              onboardingCompleted: false,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            }
-            await setDoc(userRef, initial, { merge: true }).catch(() => undefined)
-            setProfile({ uid: firebaseUser.uid, ...initial })
-            setLoading(false)
+            // Do not auto-create account doc here; signup flow creates users/{uid}
+            setProfile(null)
           }
+          setLoading(false)
         },
         () => {
           setLoading(false)
@@ -131,79 +208,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const signInWithGoogle = useCallback(async (rememberMe = true) => {
-    await configureAuthPersistence(rememberMe)
-    try {
-      await signInWithPopup(auth, googleProvider)
-    } catch (err) {
-      const code = (err as { code?: string })?.code
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(auth, googleProvider)
-        return
+  const runProviderFlow = useCallback(
+    async (
+      providerKey: OAuthProviderKey,
+      intent: 'login' | 'signup',
+      rememberMe = true,
+      redirectAfter = '/participant/dashboard',
+    ): Promise<ProviderAuthResult> => {
+      await configureAuthPersistence(rememberMe)
+      const provider = getProviderInstance(providerKey)
+      try {
+        const result = await signInWithPopup(auth, provider)
+        return await handleOAuthUser(result.user, intent, providerKey)
+      } catch (err) {
+        const code = (err as { code?: string })?.code
+        if (
+          code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment'
+        ) {
+          sessionStorage.setItem(
+            REDIRECT_FLOW_KEY,
+            JSON.stringify({ intent, provider: providerKey, redirect: redirectAfter }),
+          )
+          await signInWithRedirect(auth, provider)
+          return { status: 'redirecting' }
+        }
+        throw new Error(mapAuthError(err))
       }
-      throw new Error(mapAuthError(err))
-    }
-  }, [])
+    },
+    [handleOAuthUser],
+  )
 
-  const signInEmail = useCallback(async (email: string, password: string, rememberMe = true) => {
-    await configureAuthPersistence(rememberMe)
-    try {
-      await signInWithEmailAndPassword(auth, email.trim(), password)
-    } catch (err) {
-      throw new Error(mapAuthError(err))
-    }
-  }, [])
+  const loginWithProvider = useCallback(
+    (provider: OAuthProviderKey, rememberMe = true, redirectAfter = '/participant/dashboard') =>
+      runProviderFlow(provider, 'login', rememberMe, redirectAfter),
+    [runProviderFlow],
+  )
 
-  const signUpEmail = useCallback(async (fullName: string, email: string, password: string) => {
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password)
-      await updateProfile(cred.user, { displayName: fullName.trim() })
-      await setDoc(
-        doc(db, 'users', cred.user.uid),
-        {
-          email: email.trim().toLowerCase(),
-          fullName: fullName.trim(),
-          onboardingCompleted: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      )
-      await sendEmailVerification(cred.user).catch(() => undefined)
-    } catch (err) {
-      throw new Error(mapAuthError(err))
-    }
-  }, [])
+  const createAccountWithProvider = useCallback(
+    (provider: OAuthProviderKey, rememberMe = true, redirectAfter = '/participant/dashboard') =>
+      runProviderFlow(provider, 'signup', rememberMe, redirectAfter),
+    [runProviderFlow],
+  )
 
-  const resendVerification = useCallback(async () => {
-    if (!auth.currentUser) throw new Error('Sign in required.')
-    await sendEmailVerification(auth.currentUser)
-  }, [])
-
-  const sendPasswordReset = useCallback(async (email: string) => {
-    try {
-      await sendPasswordResetEmail(auth, email.trim())
-    } catch (err) {
-      throw new Error(mapAuthError(err))
-    }
-  }, [])
-
-  const changeUserPassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    const current = auth.currentUser
-    if (!current || !current.email) throw new Error('Email account required.')
-    try {
-      const credential = EmailAuthProvider.credential(current.email, currentPassword)
-      await reauthenticateWithCredential(current, credential)
-      await updatePassword(current, newPassword)
-    } catch (err) {
-      throw new Error(mapAuthError(err))
-    }
-  }, [])
-
-  const linkGoogleAccount = useCallback(async () => {
+  const linkAuthProvider = useCallback(async (providerKey: OAuthProviderKey) => {
     if (!auth.currentUser) throw new Error('Sign in required.')
     try {
-      await linkWithPopup(auth.currentUser, googleProvider)
+      await linkWithPopup(auth.currentUser, getProviderInstance(providerKey))
     } catch (err) {
       throw new Error(mapAuthError(err))
     }
@@ -233,19 +284,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const deleteAccount = useCallback(async (currentPassword?: string) => {
+  const deleteAccount = useCallback(async () => {
     const current = auth.currentUser
     if (!current) throw new Error('Sign in required.')
     try {
-      const hasPasswordProvider = current.providerData.some((p) => p.providerId === 'password')
-      if (hasPasswordProvider && current.email && currentPassword) {
-        await reauthenticateWithCredential(
-          current,
-          EmailAuthProvider.credential(current.email, currentPassword),
-        )
-      } else {
-        await reauthenticateWithPopup(current, googleProvider)
-      }
+      const hasGithub = current.providerData.some((p) => p.providerId === 'github.com')
+      const reauthProvider = hasGithub && !current.providerData.some((p) => p.providerId === 'google.com')
+        ? githubProvider
+        : googleProvider
+      await reauthenticateWithPopup(current, reauthProvider)
       await deleteDoc(doc(db, 'users', current.uid)).catch(() => undefined)
       await deleteUser(current)
     } catch (err) {
@@ -265,13 +312,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         isSuperAdmin,
         isSuspended: Boolean(profile?.suspended),
-        signInWithGoogle,
-        signInEmail,
-        signUpEmail,
-        resendVerification,
-        sendPasswordReset,
-        changeUserPassword,
-        linkGoogleAccount,
+        loginWithProvider,
+        createAccountWithProvider,
+        linkAuthProvider,
         saveUserProfile,
         deleteAccount,
         logout,

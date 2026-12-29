@@ -41,8 +41,9 @@ Open `http://127.0.0.1:5173`.
 OpenVenue reuses the existing Firebase project **`event-management-211a0`**.
 
 1. **Authentication Providers (Firebase Console → Build → Authentication → Sign-in method):**
-   - Enable **Email/Password**.
    - Enable **Google** (add your local/production domains under **Settings → Authorized domains**, e.g., `127.0.0.1`, `localhost`, `harsh3244.github.io`, `event-management-211a0.web.app`).
+   - Enable **GitHub** (create a GitHub OAuth App with the Firebase callback URL `https://event-management-211a0.firebaseapp.com/__/auth/handler` and paste the Client ID & Secret into Firebase Console).
+   - Account creation and sign-in are exclusively provider-verified (Google & GitHub). First-time sign-ins or logins without an existing OpenVenue profile route through account creation and quick profile onboarding questions.
 2. **Deploy Security Rules & Composite Indexes:**
    ```bash
    firebase login

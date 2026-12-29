@@ -110,12 +110,50 @@ export async function acceptStaffInvite(params: {
       { merge: true },
     )
 
+    tx.set(
+      doc(db, 'users', params.uid, 'staffEvents', invite.eventId),
+      {
+        eventId: invite.eventId,
+        roleId: invite.roleId,
+        roleName: invite.roleName,
+        addedAt: serverTimestamp(),
+      },
+      { merge: true },
+    )
+
     tx.update(inviteRef, {
       usedBy: params.uid,
       usedAt: new Date().toISOString(),
     })
 
     return { eventId: invite.eventId, roleName: invite.roleName }
+  })
+}
+
+export interface CustomRoleDefinition {
+  id: string
+  name: string
+  description: string
+  permissions: PermissionMap
+}
+
+export async function saveCustomRole(
+  eventId: string,
+  role: Omit<CustomRoleDefinition, 'id'> & { id?: string },
+): Promise<string> {
+  const ref = role.id
+    ? doc(db, 'events', eventId, 'customRoles', role.id)
+    : doc(collection(db, 'events', eventId, 'customRoles'))
+  await setDoc(ref, { ...role, id: ref.id, updatedAt: serverTimestamp() }, { merge: true })
+  return ref.id
+}
+
+export function subscribeCustomRoles(
+  eventId: string,
+  callback: (roles: CustomRoleDefinition[]) => void,
+) {
+  return onSnapshot(collection(db, 'events', eventId, 'customRoles'), (snap) => {
+    callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CustomRoleDefinition, 'id'>) })))
   })
 }
 

@@ -20,25 +20,48 @@ import {
   deleteEventTask,
   removeEventMember,
   revokeStaffInvite,
+  saveCustomRole,
   saveEventTask,
   seedAllDefaultChecklists,
+  subscribeCustomRoles,
   subscribeEventMembers,
   subscribeEventTasks,
   updateMemberRoleAndAssignment,
   updateTaskStatus,
+  type CustomRoleDefinition,
   type StaffInvite,
 } from '@/services/teamTasks'
+import { Modal } from '@/components/ui/feedback'
 import { subscribeEventCollection } from '@/services/modules'
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
-import type { EventMember, EventTask, TaskStatus } from '@/types'
+import type { EventMember, EventTask, PermissionKey, PermissionMap, TaskStatus } from '@/types'
 
 export function EventTeamPage() {
   const { eventId, event, member, isSuperAdmin, loading } = useOrganizerEventContext()
   const { user } = useAuth()
   const [members, setMembers] = useState<EventMember[]>([])
   const [invites, setInvites] = useState<StaffInvite[]>([])
+  const [customRoles, setCustomRoles] = useState<CustomRoleDefinition[]>([])
+  const [customRoleOpen, setCustomRoleOpen] = useState(false)
+  const [customRoleForm, setCustomRoleForm] = useState<{
+    name: string
+    description: string
+    permissions: PermissionMap
+  }>({
+    name: '',
+    description: '',
+    permissions: {
+      view: true,
+      create: true,
+      edit: false,
+      delete: false,
+      approve: false,
+      export: false,
+      manage: false,
+    },
+  })
   const [inviteForm, setInviteForm] = useState({
     roleId: 'attendance_coordinator',
     department: '',
@@ -48,6 +71,7 @@ export function EventTeamPage() {
   useEffect(() => {
     if (!eventId) return
     const u1 = subscribeEventMembers(eventId, setMembers)
+    const u3 = subscribeCustomRoles(eventId, setCustomRoles)
     const q = query(collection(db, 'invites'), where('eventId', '==', eventId))
     const u2 = onSnapshot(q, (snap) => {
       setInvites(snap.docs.map((d) => d.data() as StaffInvite))
@@ -55,19 +79,28 @@ export function EventTeamPage() {
     return () => {
       u1()
       u2()
+      u3()
     }
   }, [eventId])
 
   const canManageTeam = isSuperAdmin || hasEventPermission(member, 'manage')
 
+  const allAvailableRoles = [
+    ...DEFAULT_EVENT_ROLES.filter((r) => r.id !== 'owner'),
+    ...customRoles,
+  ]
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user || !event) return
+    const selectedCustom = customRoles.find((r) => r.id === inviteForm.roleId)
     try {
       const inv = await createStaffInvite({
         eventId: event.id,
         eventTitle: event.title,
         roleId: inviteForm.roleId,
+        customRoleName: selectedCustom?.name,
+        customPermissions: selectedCustom?.permissions,
         department: inviteForm.department,
         email: inviteForm.email,
         createdBy: user.uid,
@@ -97,12 +130,23 @@ export function EventTeamPage() {
           <CardContent>
             <form onSubmit={handleInvite} className="space-y-3">
               <div className="space-y-1">
-                <Label>Role</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Role</Label>
+                  {canManageTeam && (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-primary hover:underline"
+                      onClick={() => setCustomRoleOpen(true)}
+                    >
+                      + Custom Role
+                    </button>
+                  )}
+                </div>
                 <Select
                   value={inviteForm.roleId}
                   onChange={(e) => setInviteForm({ ...inviteForm, roleId: e.target.value })}
                 >
-                  {DEFAULT_EVENT_ROLES.filter((r) => r.id !== 'owner').map((r) => (
+                  {allAvailableRoles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
@@ -215,7 +259,7 @@ export function EventTeamPage() {
                       value={m.roleId}
                       className="h-8 w-44 text-xs"
                       onChange={async (e) => {
-                        const def = DEFAULT_EVENT_ROLES.find((r) => r.id === e.target.value)
+                        const def = allAvailableRoles.find((r) => r.id === e.target.value)
                         if (!def) return
                         await updateMemberRoleAndAssignment(eventId, m.uid, {
                           roleId: def.id,
@@ -225,7 +269,7 @@ export function EventTeamPage() {
                         toast.success(`Role updated to ${def.name}`)
                       }}
                     >
-                      {DEFAULT_EVENT_ROLES.filter((r) => r.id !== 'owner').map((r) => (
+                      {allAvailableRoles.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name}
                         </option>
@@ -259,6 +303,72 @@ export function EventTeamPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Modal
+        open={customRoleOpen}
+        onClose={() => setCustomRoleOpen(false)}
+        title="Create Custom Event Role"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const id = await saveCustomRole(eventId, customRoleForm)
+            setInviteForm((prev) => ({ ...prev, roleId: id }))
+            setCustomRoleOpen(false)
+            setCustomRoleForm({
+              name: '',
+              description: '',
+              permissions: {
+                view: true,
+                create: true,
+                edit: false,
+                delete: false,
+                approve: false,
+                export: false,
+                manage: false,
+              },
+            })
+            toast.success('Custom role created')
+          }}
+          className="space-y-4"
+        >
+          <div className="space-y-1">
+            <Label>Role Name *</Label>
+            <Input
+              required
+              value={customRoleForm.name}
+              onChange={(e) => setCustomRoleForm({ ...customRoleForm, name: e.target.value })}
+              placeholder="e.g. Gate Lead"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Permissions</Label>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              {(Object.keys(customRoleForm.permissions) as PermissionKey[]).map((pk) => (
+                <label key={pk} className="flex items-center gap-2 rounded-lg border p-2 text-xs capitalize">
+                  <input
+                    type="checkbox"
+                    checked={customRoleForm.permissions[pk]}
+                    onChange={(e) =>
+                      setCustomRoleForm({
+                        ...customRoleForm,
+                        permissions: { ...customRoleForm.permissions, [pk]: e.target.checked },
+                      })
+                    }
+                  />
+                  {pk}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCustomRoleOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Role</Button>
+          </div>
+        </form>
+      </Modal>
     </EventAdminLayout>
   )
 }

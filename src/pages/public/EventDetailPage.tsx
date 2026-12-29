@@ -33,7 +33,7 @@ import { subscribeEventCollection, verifyCertificateById } from '@/services/modu
 import { EVENT_TYPE_LABELS } from '@/lib/roles'
 import { downloadTextFile, formatDateTime, generateIcsContent, whatsappShareUrl } from '@/lib/utils'
 import { db } from '@/lib/firebase'
-import { doc, getDoc } from 'firebase/firestore'
+import { addDoc, collection, doc, getDoc, serverTimestamp } from 'firebase/firestore'
 import type { CertificateRecord, EventSession, OpenVenueEvent, RegistrationRecord } from '@/types'
 
 export function EventDetailPage() {
@@ -171,6 +171,24 @@ export function EventDetailPage() {
               </CardHeader>
               <CardContent className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
                 {event.description}
+                {user && (
+                  <button
+                    type="button"
+                    className="w-full pt-1 text-center text-[11px] text-muted-foreground hover:text-destructive hover:underline"
+                    onClick={async () => {
+                      await addDoc(collection(db, 'abuseReports'), {
+                        eventId: event.id,
+                        eventTitle: event.title,
+                        reporterUid: user.uid,
+                        reason: 'Flagged from event detail page',
+                        createdAt: serverTimestamp(),
+                      })
+                      toast.success('Report submitted to platform moderators.')
+                    }}
+                  >
+                    Report an issue with this event
+                  </button>
+                )}
               </CardContent>
             </Card>
 
@@ -194,7 +212,25 @@ export function EventDetailPage() {
                       </Badge>
                     </div>
                   ))}
-                </CardContent>
+                  {user && (
+                  <button
+                    type="button"
+                    className="w-full pt-1 text-center text-[11px] text-muted-foreground hover:text-destructive hover:underline"
+                    onClick={async () => {
+                      await addDoc(collection(db, 'abuseReports'), {
+                        eventId: event.id,
+                        eventTitle: event.title,
+                        reporterUid: user.uid,
+                        reason: 'Flagged from event detail page',
+                        createdAt: serverTimestamp(),
+                      })
+                      toast.success('Report submitted to platform moderators.')
+                    }}
+                  >
+                    Report an issue with this event
+                  </button>
+                )}
+              </CardContent>
               </Card>
             )}
 
@@ -221,7 +257,25 @@ export function EventDetailPage() {
                       {p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}
                     </div>
                   ))}
-                </CardContent>
+                  {user && (
+                  <button
+                    type="button"
+                    className="w-full pt-1 text-center text-[11px] text-muted-foreground hover:text-destructive hover:underline"
+                    onClick={async () => {
+                      await addDoc(collection(db, 'abuseReports'), {
+                        eventId: event.id,
+                        eventTitle: event.title,
+                        reporterUid: user.uid,
+                        reason: 'Flagged from event detail page',
+                        createdAt: serverTimestamp(),
+                      })
+                      toast.success('Report submitted to platform moderators.')
+                    }}
+                  >
+                    Report an issue with this event
+                  </button>
+                )}
+              </CardContent>
               </Card>
             )}
           </div>
@@ -356,6 +410,24 @@ export function EventDetailPage() {
                     </Button>
                   </a>
                 </div>
+                {user && (
+                  <button
+                    type="button"
+                    className="w-full pt-1 text-center text-[11px] text-muted-foreground hover:text-destructive hover:underline"
+                    onClick={async () => {
+                      await addDoc(collection(db, 'abuseReports'), {
+                        eventId: event.id,
+                        eventTitle: event.title,
+                        reporterUid: user.uid,
+                        reason: 'Flagged from event detail page',
+                        createdAt: serverTimestamp(),
+                      })
+                      toast.success('Report submitted to platform moderators.')
+                    }}
+                  >
+                    Report an issue with this event
+                  </button>
+                )}
               </CardContent>
             </Card>
           </div>

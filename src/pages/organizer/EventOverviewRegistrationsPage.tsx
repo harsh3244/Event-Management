@@ -258,6 +258,8 @@ export function EventRegistrationsPage() {
   const [pasteText, setPasteText] = useState('')
   const [importRows, setImportRows] = useState<ImportedRegistrationRow[]>([])
   const [importing, setImporting] = useState(false)
+  const [rejectTarget, setRejectTarget] = useState<{ regId: string; name: string } | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     if (!eventId) return
@@ -287,12 +289,8 @@ export function EventRegistrationsPage() {
   const pageSize = 20
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize)
 
-  const handleStatusChange = async (regId: string, status: RegistrationStatus) => {
+  const handleStatusChange = async (regId: string, status: RegistrationStatus, reason = '') => {
     if (!user) return
-    let reason = ''
-    if (status === 'rejected') {
-      reason = window.prompt('Optional rejection reason:') || ''
-    }
     try {
       await updateRegistrationStatus({ eventId, regId, status, reason, actorUid: user.uid })
       toast.success(`Registration marked ${status}`)
@@ -575,7 +573,10 @@ export function EventRegistrationsPage() {
                                 size="icon"
                                 variant="ghost"
                                 title="Reject"
-                                onClick={() => handleStatusChange(r.id, 'rejected')}
+                                onClick={() => {
+                                  setRejectTarget({ regId: r.id, name: r.name })
+                                  setRejectReason('')
+                                }}
                               >
                                 <XCircle className="h-4 w-4 text-destructive" />
                               </Button>
@@ -727,6 +728,38 @@ export function EventRegistrationsPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title={`Reject Registration: ${rejectTarget?.name || ''}`}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!rejectTarget) return
+            await handleStatusChange(rejectTarget.regId, 'rejected', rejectReason)
+            setRejectTarget(null)
+          }}
+          className="space-y-4"
+        >
+          <div className="space-y-1.5">
+            <Label>Rejection Reason (optional)</Label>
+            <Textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Explain why this registration could not be approved..."
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setRejectTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive">
+              Confirm Reject
+            </Button>
+          </div>
+        </form>
       </Modal>
     </EventAdminLayout>
   )

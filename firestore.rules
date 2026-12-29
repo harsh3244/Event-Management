@@ -92,6 +92,14 @@ service cloud.firestore {
       match /bookmarks/{eventId} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }
+
+      match /myRegistrations/{eventId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      match /staffEvents/{eventId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // Organizations

@@ -86,15 +86,33 @@ export function subscribePublicEvents(
 }
 
 export async function fetchEventBySlugOrId(slugOrId: string): Promise<OpenVenueEvent | null> {
-  const directSnap = await getDoc(doc(db, 'events', slugOrId))
-  if (directSnap.exists()) {
-    return { id: directSnap.id, ...(directSnap.data() as Omit<OpenVenueEvent, 'id'>) }
+  try {
+    const directSnap = await getDoc(doc(db, 'events', slugOrId))
+    if (directSnap.exists()) {
+      return { id: directSnap.id, ...(directSnap.data() as Omit<OpenVenueEvent, 'id'>) }
+    }
+  } catch {
+    // Fall through to public slug query
   }
-  const q = query(collection(db, 'events'), where('slug', '==', slugOrId), limit(1))
-  const snap = await getDocs(q)
-  if (snap.empty) return null
-  const first = snap.docs[0]
-  return { id: first.id, ...(first.data() as Omit<OpenVenueEvent, 'id'>) }
+
+  const pubQ = query(
+    collection(db, 'publicEvents'),
+    where('visibility', '==', 'public'),
+    where('slug', '==', slugOrId),
+    limit(1),
+  )
+  const pubSnap = await getDocs(pubQ)
+  if (pubSnap.empty) return null
+  const firstPub = pubSnap.docs[0]
+  try {
+    const fullSnap = await getDoc(doc(db, 'events', firstPub.id))
+    if (fullSnap.exists()) {
+      return { id: fullSnap.id, ...(fullSnap.data() as Omit<OpenVenueEvent, 'id'>) }
+    }
+  } catch {
+    // Fallback to public projection if private event read fails
+  }
+  return { id: firstPub.id, ...(firstPub.data() as Omit<OpenVenueEvent, 'id'>) }
 }
 
 export async function fetchPrivateMeetingLink(eventId: string): Promise<string | null> {
@@ -175,6 +193,17 @@ export async function createOrSaveEventWizard(params: {
       active: true,
       addedAt: serverTimestamp(),
     } satisfies EventMember,
+    { merge: true },
+  )
+
+  batch.set(
+    doc(db, 'users', params.eventData.ownerUid, 'staffEvents', eventId),
+    {
+      eventId,
+      roleId: 'owner',
+      roleName: ownerRole.name,
+      addedAt: serverTimestamp(),
+    },
     { merge: true },
   )
 
@@ -305,11 +334,45 @@ export async function toggleBookmark(uid: string, event: PublicEventProjection, 
 }
 
 export async function fetchOrganizerEvents(uid: string): Promise<OpenVenueEvent[]> {
-  const q = query(collection(db, 'events'), where('ownerUid', '==', uid))
-  const snap = await getDocs(q)
-  return snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<OpenVenueEvent, 'id'>) }))
-    .sort((a, b) => (b.startAt || '').localeCompare(a.startAt || ''))
+  const [ownedSnap, staffSnap] = await Promise.all([
+    getDocs(query(collection(db, 'events'), where('ownerUid', '==', uid))),
+    getDocs(collection(db, 'users', uid, 'staffEvents')).catch(() => null),
+  ])
+
+  const map = new Map<string, OpenVenueEvent>()
+  ownedSnap.docs.forEach((d) => {
+    map.set(d.id, { id: d.id, ...(d.data() as Omit<OpenVenueEvent, 'id'>) })
+  })
+
+  if (staffSnap) {
+    await Promise.all(
+      staffSnap.docs
+        .filter((d) => !map.has(d.id))
+        .map(async (d) => {
+          try {
+            const evSnap = await getDoc(doc(db, 'events', d.id))
+            if (evSnap.exists()) {
+              map.set(evSnap.id, {
+                id: evSnap.id,
+                ...(evSnap.data() as Omit<OpenVenueEvent, 'id'>),
+              })
+            }
+          } catch {
+            // Skip revoked or deleted events
+          }
+        }),
+    )
+  }
+
+  return Array.from(map.values()).sort((a, b) => (b.startAt || '').localeCompare(a.startAt || ''))
+}
+
+export async function deleteEventByOwner(eventId: string, ownerUid: string): Promise<void> {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'publicEvents', eventId))
+  batch.delete(doc(db, 'events', eventId))
+  batch.delete(doc(db, 'users', ownerUid, 'staffEvents', eventId))
+  await batch.commit()
 }
 
 export async function fetchEventMember(eventId: string, uid: string): Promise<EventMember | null> {

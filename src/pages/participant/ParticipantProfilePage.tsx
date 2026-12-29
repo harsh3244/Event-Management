@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { KeyRound, Link2, Save, Trash2 } from 'lucide-react'
+import { Github, Link2, Save, Trash2 } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,8 +9,7 @@ import { Input, Label } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 
 export function ParticipantProfilePage() {
-  const { user, profile, saveUserProfile, changeUserPassword, linkGoogleAccount, deleteAccount } =
-    useAuth()
+  const { user, profile, saveUserProfile, linkAuthProvider, deleteAccount } = useAuth()
 
   const [form, setForm] = useState({
     fullName: '',
@@ -29,9 +28,7 @@ export function ParticipantProfilePage() {
     portfolioUrl: '',
   })
   const [saving, setSaving] = useState(false)
-  const [pwForm, setPwForm] = useState({ current: '', next: '' })
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
-  const [deletePassword, setDeletePassword] = useState('')
 
   useEffect(() => {
     if (!profile) return
@@ -88,27 +85,16 @@ export function ParticipantProfilePage() {
     }
   }
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      await changeUserPassword(pwForm.current, pwForm.next)
-      toast.success('Password updated successfully!')
-      setPwForm({ current: '', next: '' })
-    } catch (err) {
-      toast.error((err as Error).message)
-    }
-  }
-
-  const hasPassword = Boolean(user?.providerData.some((p) => p.providerId === 'password'))
   const hasGoogle = Boolean(user?.providerData.some((p) => p.providerId === 'google.com'))
+  const hasGithub = Boolean(user?.providerData.some((p) => p.providerId === 'github.com'))
 
   return (
     <WorkspaceLayout mode="participant">
       <div className="mx-auto max-w-4xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Profile & Account Settings</h1>
+          <h1 className="text-2xl font-bold">Profile & Connected Providers</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your participant details, connected providers, and account security.
+            Manage your participant details and linked Google / GitHub sign-in providers.
           </p>
         </div>
 
@@ -180,6 +166,13 @@ export function ParticipantProfilePage() {
                 />
               </div>
               <div className="space-y-1 sm:col-span-2">
+                <Label>Interests (comma-separated)</Label>
+                <Input
+                  value={form.interests}
+                  onChange={(e) => setForm({ ...form, interests: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
                 <Label>GitHub / LinkedIn / Portfolio</Label>
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Input
@@ -209,87 +202,69 @@ export function ParticipantProfilePage() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Link2 className="h-4 w-4 text-primary" />
-                Connected Providers
-              </CardTitle>
-              <CardDescription>Link Google sign-in to your existing account.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {hasGoogle ? (
-                <p className="text-sm text-emerald-600">Google account is linked.</p>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      await linkGoogleAccount()
-                      toast.success('Google account linked!')
-                    } catch (err) {
-                      toast.error((err as Error).message)
-                    }
-                  }}
-                >
-                  Link Google Account
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Link2 className="h-4 w-4 text-primary" />
+              Connected Sign-In Providers
+            </CardTitle>
+            <CardDescription>
+              OpenVenue uses Google and GitHub for secure, passwordless authentication.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            {hasGoogle ? (
+              <span className="inline-flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                Google Connected
+              </span>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await linkAuthProvider('google')
+                    toast.success('Google account linked!')
+                  } catch (err) {
+                    toast.error((err as Error).message)
+                  }
+                }}
+              >
+                Link Google Account
+              </Button>
+            )}
 
-          {hasPassword && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <KeyRound className="h-4 w-4 text-primary" />
-                  Change Password
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleChangePassword} className="space-y-3">
-                  <Input
-                    type="password"
-                    required
-                    placeholder="Current password"
-                    value={pwForm.current}
-                    onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
-                  />
-                  <Input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="New password (min 6 chars)"
-                    value={pwForm.next}
-                    onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
-                  />
-                  <Button type="submit" size="sm">
-                    Update Password
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+            {hasGithub ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <Github className="h-3.5 w-3.5" />
+                GitHub Connected
+              </span>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await linkAuthProvider('github')
+                    toast.success('GitHub account linked!')
+                  } catch (err) {
+                    toast.error((err as Error).message)
+                  }
+                }}
+              >
+                <Github className="h-4 w-4" />
+                Link GitHub Account
+              </Button>
+            )}
+          </CardContent>
+        </Card>
 
         <Card className="border-destructive/30">
           <CardHeader>
             <CardTitle className="text-base text-destructive">Danger Zone</CardTitle>
             <CardDescription>
-              Permanently delete your account after reauthentication.
+              Permanently delete your account after provider reauthentication.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {hasPassword && (
-              <Input
-                type="password"
-                placeholder="Enter current password to confirm deletion"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
-                className="max-w-sm"
-              />
-            )}
+          <CardContent>
             <Button variant="destructive" size="sm" onClick={() => setDeleteConfirmOpen(true)}>
               <Trash2 className="h-4 w-4" />
               Delete Account
@@ -303,11 +278,11 @@ export function ParticipantProfilePage() {
         onClose={() => setDeleteConfirmOpen(false)}
         destructive
         title="Delete OpenVenue Account?"
-        description="This permanently removes your Firebase Auth user and profile document."
-        confirmLabel="Delete Permanently"
+        description="You will be asked to reauthenticate with Google or GitHub, then your profile will be permanently removed."
+        confirmLabel="Reauthenticate & Delete"
         onConfirm={async () => {
           try {
-            await deleteAccount(deletePassword || undefined)
+            await deleteAccount()
             toast.success('Account deleted.')
           } catch (err) {
             toast.error((err as Error).message)

@@ -16,6 +16,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Modal } from '@/components/ui/feedback'
 import { Input, Label, Select } from '@/components/ui/input'
 import { updateEventFields } from '@/services/events'
 import { subscribeEventRegistrations } from '@/services/registrations'
@@ -35,6 +36,8 @@ export function EventCertificatesPage() {
   const [certs, setCerts] = useState<CertificateRecord[]>([])
   const [certType, setCertType] = useState<CertificateRecord['type']>('Participation')
   const [issuing, setIssuing] = useState(false)
+  const [revokeTarget, setRevokeTarget] = useState<CertificateRecord | null>(null)
+  const [revokeReason, setRevokeReason] = useState('')
 
   const [tpl, setTpl] = useState({
     title: event?.certificateTemplate?.title || 'Certificate of Participation',
@@ -214,10 +217,9 @@ export function EventCertificatesPage() {
                       size="sm"
                       variant="ghost"
                       className="text-destructive"
-                      onClick={async () => {
-                        const reason = window.prompt('Revocation reason:') || 'Revoked by organizer'
-                        await revokeCertificate(eventId, c.certificateId, reason)
-                        toast.success('Certificate revoked')
+                      onClick={() => {
+                        setRevokeTarget(c)
+                        setRevokeReason('')
                       }}
                     >
                       <ShieldX className="h-3.5 w-3.5" />
@@ -230,6 +232,43 @@ export function EventCertificatesPage() {
           </CardContent>
         </Card>
       </div>
+      <Modal
+        open={Boolean(revokeTarget)}
+        onClose={() => setRevokeTarget(null)}
+        title={`Revoke Certificate ${revokeTarget?.certificateId || ''}`}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!revokeTarget) return
+            await revokeCertificate(
+              eventId,
+              revokeTarget.certificateId,
+              revokeReason || 'Revoked by organizer',
+            )
+            toast.success('Certificate revoked')
+            setRevokeTarget(null)
+          }}
+          className="space-y-4"
+        >
+          <div className="space-y-1.5">
+            <Label>Revocation Reason</Label>
+            <Input
+              value={revokeReason}
+              onChange={(e) => setRevokeReason(e.target.value)}
+              placeholder="e.g. Issued in error or eligibility unmet"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setRevokeTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive">
+              Revoke Certificate
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </EventAdminLayout>
   )
 }

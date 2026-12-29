@@ -11,7 +11,6 @@ import { ExplorePage } from '@/pages/public/ExplorePage'
 import { EventDetailPage, VerifyCertificatePage } from '@/pages/public/EventDetailPage'
 import { EventRegisterPage } from '@/pages/public/EventRegisterPage'
 import {
-  ForgotPasswordPage,
   InviteAcceptPage,
   LoginPage,
   OnboardingPage,
@@ -110,7 +109,7 @@ export function App() {
             {/* Auth & Onboarding */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
             <Route
               path="/onboarding"
               element={
