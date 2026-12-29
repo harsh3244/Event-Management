@@ -49,26 +49,27 @@ import { EventAdminLayout, useOrganizerEventContext } from './EventAdminLayout'
 import type { EventMember, EventTask, GrievanceTicket, RegistrationRecord, RegistrationStatus } from '@/types'
 
 export function EventOverviewPage() {
-  const { eventId, event, member, loading, reload } = useOrganizerEventContext()
+  const { eventId, event, member, isSuperAdmin, loading, reload } = useOrganizerEventContext()
   const { user } = useAuth()
   const [regs, setRegs] = useState<RegistrationRecord[]>([])
   const [tasks, setTasks] = useState<EventTask[]>([])
   const [members, setMembers] = useState<EventMember[]>([])
   const [grievances, setGrievances] = useState<GrievanceTicket[]>([])
 
+  const canViewRoster = isSuperAdmin || hasEventPermission(member, 'manage') || hasEventPermission(member, 'approve')
   useEffect(() => {
     if (!eventId) return
-    const u1 = subscribeEventRegistrations(eventId, setRegs)
+    const u1 = canViewRoster ? subscribeEventRegistrations(eventId, setRegs) : undefined
     const u2 = subscribeEventTasks(eventId, setTasks)
     const u3 = subscribeEventCollection<EventMember>(eventId, 'members', setMembers)
     const u4 = subscribeEventCollection<GrievanceTicket>(eventId, 'grievances', setGrievances)
     return () => {
-      u1()
+      u1?.()
       u2()
       u3()
       u4()
     }
-  }, [eventId])
+  }, [eventId, canViewRoster])
 
   const stats = useMemo(() => {
     const approved = regs.filter((r) => r.status === 'approved').length
@@ -261,13 +262,14 @@ export function EventRegistrationsPage() {
   const [rejectTarget, setRejectTarget] = useState<{ regId: string; name: string } | null>(null)
   const [rejectReason, setRejectReason] = useState('')
 
+  const canApprove = isSuperAdmin || hasEventPermission(member, 'approve') || hasEventPermission(member, 'manage')
   useEffect(() => {
-    if (!eventId) return
+    setRegs([])
+    if (!eventId || !canApprove) return
     return subscribeEventRegistrations(eventId, setRegs)
-  }, [eventId])
+  }, [eventId, canApprove])
 
-  const canApprove = isSuperAdmin || hasEventPermission(member, 'approve')
-  const canCreate = isSuperAdmin || hasEventPermission(member, 'create')
+  const canCreate = canApprove && (isSuperAdmin || hasEventPermission(member, 'create'))
   const canExport = isSuperAdmin || hasEventPermission(member, 'export')
 
   const filtered = useMemo(() => {

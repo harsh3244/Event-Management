@@ -1,3 +1,5 @@
+import { doc, onSnapshot } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Code2, FolderKanban, Trophy, UserPlus, Users } from 'lucide-react'
@@ -12,6 +14,7 @@ import { fetchParticipantRegistrations } from '@/services/registrations'
 import {
   createHackathonTeam,
   joinTeamByCode,
+  subscribeMyTeams,
   saveProjectSubmission,
   subscribeEventCollection,
 } from '@/services/modules'
@@ -32,6 +35,7 @@ export function ParticipantTeamsPage() {
   const [newTeamName, setNewTeamName] = useState('')
   const [newTeamTrack, setNewTeamTrack] = useState('')
   const [looking, setLooking] = useState(true)
+  const [directory, setDirectory] = useState<Array<{ id: string; name: string; track: string }>>([])
   const [joinCode, setJoinCode] = useState('')
 
   useEffect(() => {
@@ -47,13 +51,22 @@ export function ParticipantTeamsPage() {
   }, [user])
 
   useEffect(() => {
-    if (!selectedEventId) return
-    return subscribeEventCollection<HackathonTeam>(selectedEventId, 'teams', setTeams)
-  }, [selectedEventId])
+    if (!selectedEventId || !user) return
+    setTeams([])
+    setDirectory([])
+    const mine = subscribeMyTeams(selectedEventId, user.uid, setTeams)
+    const listing = subscribeEventCollection<{ id: string; name: string; track: string }>(
+      selectedEventId, 'teamDirectory', setDirectory,
+    )
+    return () => {
+      mine()
+      listing()
+    }
+  }, [selectedEventId, user])
 
   const selectedEvent = items.find((i) => i.event.id === selectedEventId)?.event
   const myTeam = teams.find((t) => user && t.memberUids.includes(user.uid))
-  const openTeams = teams.filter((t) => t.lookingForTeammates && user && !t.memberUids.includes(user.uid))
+  const openTeams = directory
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,7 +98,6 @@ export function ParticipantTeamsPage() {
         uid: user.uid,
         name: profile?.fullName || user.displayName || 'Member',
         email: user.email || '',
-        maxTeamSize: selectedEvent.maxTeamSize || 4,
       })
       toast.success('Joined team successfully!')
       setJoinCode('')
@@ -238,7 +250,7 @@ export function ParticipantTeamsPage() {
                 <div key={t.id} className="rounded-lg border p-3 text-sm">
                   <p className="font-semibold">{t.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {t.members.length} members {t.track ? `· Track: ${t.track}` : ''}
+                    {t.track || 'Open track'}
                   </p>
                 </div>
               ))}
@@ -289,12 +301,9 @@ export function ParticipantSubmissionsPage() {
 
   useEffect(() => {
     if (!selectedEventId) return
-    const u1 = subscribeEventCollection<HackathonTeam>(selectedEventId, 'teams', setTeams)
-    const u2 = subscribeEventCollection<ProjectSubmission>(
-      selectedEventId,
-      'submissions',
-      setSubmissions,
-    )
+    if (!user) return
+    setTeams([])
+    const u1 = subscribeMyTeams(selectedEventId, user.uid, setTeams)
     const u3 = selectedEvent?.hackathon?.resultsPublished
       ? subscribeEventCollection<{
           subId: string
@@ -308,12 +317,19 @@ export function ParticipantSubmissionsPage() {
       : () => undefined
     return () => {
       u1()
-      u2()
       u3()
     }
-  }, [selectedEventId, selectedEvent?.hackathon?.resultsPublished])
+  }, [selectedEventId, selectedEvent?.hackathon?.resultsPublished, user])
 
   const myTeam = teams.find((t) => user && t.memberUids.includes(user.uid))
+  const myTeamId = myTeam?.id
+  useEffect(() => {
+    setSubmissions([])
+    if (!selectedEventId || !myTeamId) return
+    return onSnapshot(doc(db, 'events', selectedEventId, 'submissions', myTeamId), (snap) => {
+      setSubmissions(snap.exists() ? [snap.data() as ProjectSubmission] : [])
+    }, () => setSubmissions([]))
+  }, [selectedEventId, myTeamId])
   const mySubmission = myTeam ? submissions.find((s) => s.teamId === myTeam.id) : undefined
 
   useEffect(() => {

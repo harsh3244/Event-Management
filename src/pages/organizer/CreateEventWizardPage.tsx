@@ -1,3 +1,4 @@
+import { appOrigin } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -282,7 +283,7 @@ export function CreateEventWizardPage() {
 
       setSavedEventId(id)
       if (targetStatus === 'published') {
-        const url = `${window.location.origin}/events/${id}`
+        const url = `${appOrigin()}/events/${id}`
         setPublishedSlug(id)
         generateQrDataUrl(url, 180).then(setPreviewQr)
         toast.success('Event published live!')
@@ -429,7 +430,7 @@ export function CreateEventWizardPage() {
                       const f = e.target.files?.[0]
                       if (!f || !user) return
                       try {
-                        const res = await uploadEventAsset(f, `events/drafts/${user.uid}_${f.name}`)
+                        const res = await uploadEventAsset(f, `users/${user.uid}/banners/${crypto.randomUUID()}`)
                         setBasic({ ...basic, bannerUrl: res.url })
                         toast.success('Banner ready')
                       } catch (err) {

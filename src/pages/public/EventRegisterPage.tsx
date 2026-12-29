@@ -50,16 +50,28 @@ export function EventRegisterPage() {
 
   useEffect(() => {
     if (!slug) return
+    let active = true
+    setLoading(true)
+    setEvent(null)
+    setFields([])
+    setAnswers({})
     fetchEventBySlugOrId(slug)
       .then(async (ev) => {
+        if (!active) return
         setEvent(ev)
         if (ev) {
           const formFields = await getRegistrationFormFields(ev.id)
+          if (!active) return
           setFields(formFields)
         }
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch(() => {
+        if (!active) return
+        setEvent(null)
+        setLoading(false)
+      })
+    return () => { active = false }
   }, [slug])
 
   const shouldRenderField = (field: CustomField): boolean => {
@@ -298,7 +310,7 @@ export function EventRegisterPage() {
                               try {
                                 const res = await uploadEventAsset(
                                   file,
-                                  `events/${event.id}/uploads/${user.uid}_${file.name}`,
+                                  `events/${event.id}/uploads/${user.uid}/${crypto.randomUUID()}`,
                                   true,
                                 )
                                 setAnswers({ ...answers, [field.id]: res.url })

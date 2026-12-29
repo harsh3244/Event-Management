@@ -4,11 +4,10 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  getDocs,
+  arrayUnion,
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -78,12 +77,26 @@ export async function createHackathonTeam(params: {
     members: [{ uid: params.leaderUid, name: params.leaderName, email: params.leaderEmail, role: 'Leader' }],
     track: params.track || '',
   }
-  await setDoc(teamRef, { ...team, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-  await updateDoc(doc(db, 'events', params.eventId, 'registrations', params.leaderUid), {
-    teamId: teamRef.id,
-    teamName: team.name,
-  }).catch(() => undefined)
+  const batch = writeBatch(db)
+  batch.set(teamRef, { ...team, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+  batch.set(doc(db, 'events', params.eventId, 'teamCodes', inviteCode), { teamId: team.id, name: team.name })
+  if (team.lookingForTeammates) {
+    batch.set(doc(db, 'events', params.eventId, 'teamDirectory', team.id), {
+      name: team.name, track: team.track || '',
+    })
+  }
+  batch.update(doc(db, 'events', params.eventId, 'registrations', params.leaderUid), {
+    teamId: team.id, teamName: team.name,
+  })
+  await batch.commit()
   return team
+}
+
+export function subscribeMyTeams(eventId: string, uid: string, callback: (teams: HackathonTeam[]) => void) {
+  const mine = query(collection(db, 'events', eventId, 'teams'), where('memberUids', 'array-contains', uid))
+  return onSnapshot(mine, (snap) => {
+    callback(snap.docs.map((d) => ({ ...d.data(), id: d.id } as HackathonTeam)))
+  }, () => callback([]))
 }
 
 export async function joinTeamByCode(params: {
@@ -92,37 +105,23 @@ export async function joinTeamByCode(params: {
   uid: string
   name: string
   email: string
-  maxTeamSize: number
-}): Promise<HackathonTeam> {
-  const q = query(
-    collection(db, 'events', params.eventId, 'teams'),
-    where('inviteCode', '==', params.inviteCode.trim().toUpperCase()),
-  )
-  const snap = await getDocs(q)
-  if (snap.empty) throw new Error('No team found with that invite code.')
-  const teamDoc = snap.docs[0]
-  const teamRef = doc(db, 'events', params.eventId, 'teams', teamDoc.id)
-
-  const updatedTeam = await runTransaction(db, async (tx) => {
-    const fresh = await tx.get(teamRef)
-    if (!fresh.exists()) throw new Error('Team no longer exists.')
-    const data = fresh.data() as HackathonTeam
-    if (data.memberUids.includes(params.uid)) return data
-    if (data.memberUids.length >= params.maxTeamSize) {
-      throw new Error(`Team already reached max size (${params.maxTeamSize}).`)
-    }
-    const memberUids = [...data.memberUids, params.uid]
-    const members = [...data.members, { uid: params.uid, name: params.name, email: params.email, role: 'Member' }]
-    tx.update(teamRef, { memberUids, members, updatedAt: serverTimestamp() })
-    return { ...data, memberUids, members }
+}): Promise<void> {
+  const code = params.inviteCode.trim().toUpperCase()
+  if (!/^[A-Z0-9]{8}$/.test(code)) throw new Error('Enter an eight-character team code.')
+  const lookup = await getDoc(doc(db, 'events', params.eventId, 'teamCodes', code))
+  if (!lookup.exists()) throw new Error('No team found with that invite code.')
+  const { teamId, name } = lookup.data()
+  // Append only the caller. Non-members never need to fetch the private roster.
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'events', params.eventId, 'teams', teamId), {
+    memberUids: arrayUnion(params.uid),
+    members: arrayUnion({ uid: params.uid, name: params.name, email: params.email, role: 'Member' }),
+    updatedAt: serverTimestamp(),
   })
-
-  await updateDoc(doc(db, 'events', params.eventId, 'registrations', params.uid), {
-    teamId: updatedTeam.id,
-    teamName: updatedTeam.name,
-  }).catch(() => undefined)
-
-  return updatedTeam
+  batch.update(doc(db, 'events', params.eventId, 'registrations', params.uid), {
+    teamId, teamName: name, teamCode: code,
+  })
+  await batch.commit()
 }
 
 export async function saveProjectSubmission(

@@ -62,10 +62,13 @@ function mapObjectRow(raw: Record<string, unknown>, rowNumber: number): Imported
 }
 
 export async function parseSpreadsheetFile(file: File): Promise<ImportedRegistrationRow[]> {
+  if (file.size > 5 * 1024 * 1024) throw new Error('Registration files must be 5 MB or smaller.')
   const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array' })
+  const workbook = XLSX.read(buffer, { type: 'array', sheets: 0, sheetRows: 5002 })
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
+  if (!firstSheet) throw new Error('The file contains no worksheet.')
   const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' })
+  if (jsonRows.length > 5000 || firstSheet['!fullref']) throw new Error('Import a maximum of 5,000 rows at a time.')
   return jsonRows.map((row, idx) => mapObjectRow(row, idx + 2))
 }
 
