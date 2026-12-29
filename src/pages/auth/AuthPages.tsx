@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
 import { toast } from 'sonner'
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Github,
+  Globe,
   Info,
   Loader2,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react'
 import { OpenVenueLogo } from '@/components/brand/Logo'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input, Label } from '@/components/ui/input'
+import { Input, Label, Select } from '@/components/ui/input'
 import { useAuth, type OAuthProviderKey } from '@/contexts/AuthContext'
 import { acceptStaffInvite } from '@/services/teamTasks'
 import { doc, getDoc } from 'firebase/firestore'
@@ -23,7 +22,7 @@ import { db } from '@/lib/firebase'
 
 function GoogleIcon() {
   return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
@@ -41,6 +40,118 @@ function GoogleIcon() {
         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
       />
     </svg>
+  )
+}
+
+function AuthBrandShowcase({
+  heading,
+  subtitle,
+}: {
+  heading: string
+  subtitle: string
+}) {
+  return (
+    <div className="relative hidden overflow-hidden bg-[#081226] text-white lg:flex lg:w-[56%] lg:flex-col lg:justify-center lg:px-16 xl:px-24">
+      {/* Animated Geometric Shapes matching reference */}
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-72 select-none">
+        {/* Pink rounded pill */}
+        <motion.div
+          animate={{ y: [0, -10, 0], rotate: [0, 6, 0] }}
+          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute left-36 top-20 h-14 w-14 rounded-l-full bg-[#ff007a]"
+        />
+        {/* Royal blue dot */}
+        <motion.div
+          animate={{ y: [0, 8, 0], scale: [1, 1.08, 1] }}
+          transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute left-24 top-32 h-7 w-7 rounded-full bg-[#1a66ff]"
+        />
+        {/* Rotating scalloped gradient ring */}
+        <motion.svg
+          viewBox="0 0 320 320"
+          className="absolute -left-28 top-1/2 h-[370px] w-[370px] -translate-y-1/2"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 48, repeat: Infinity, ease: 'linear' }}
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="ovRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0077ff" />
+              <stop offset="55%" stopColor="#00c4ff" />
+              <stop offset="82%" stopColor="#ff1e7a" />
+              <stop offset="100%" stopColor="#ff6b3d" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M160 22 C178 22 186 38 202 42 C218 46 232 35 246 46 C260 57 256 75 268 88 C280 101 297 100 302 117 C307 134 293 146 294 163 C295 180 309 192 302 209 C295 226 277 226 266 240 C255 254 260 271 244 281 C228 291 215 279 199 284 C183 289 177 305 159 305 C141 305 135 289 119 284 C103 279 90 291 74 281 C58 271 63 254 52 240 C41 226 23 226 16 209 C9 192 23 180 24 163 C25 146 11 134 16 117 C21 100 38 101 50 88 C62 75 58 57 72 46 C86 35 100 46 116 42 C132 38 142 22 160 22 Z"
+            stroke="url(#ovRingGrad)"
+            strokeWidth="7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </motion.svg>
+
+        {/* Cyan droplet */}
+        <motion.div
+          animate={{ y: [0, -8, 0], x: [0, 4, 0] }}
+          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute bottom-28 left-16 h-6 w-6 rounded-tl-xl rounded-tr-sm rounded-bl-sm rounded-br-xl bg-[#00c4ff]"
+        />
+        {/* Amber scalloped badge */}
+        <motion.svg
+          viewBox="0 0 64 64"
+          className="absolute bottom-8 left-4 h-16 w-16"
+          animate={{ rotate: -360 }}
+          transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
+          aria-hidden="true"
+        >
+          <path
+            d="M32 4 L39 10 L48 9 L51 17 L59 22 L57 31 L61 39 L54 45 L53 54 L44 55 L38 61 L30 57 L21 60 L16 53 L8 50 L9 41 L4 33 L10 26 L9 17 L18 14 L23 6 L32 4 Z"
+            fill="#f59e0b"
+          />
+        </motion.svg>
+      </div>
+
+      {/* Left Column Content */}
+      <motion.div
+        initial={{ opacity: 0, x: -18 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.45, ease: 'easeOut' }}
+        className="relative z-10 ml-16 max-w-md space-y-5 xl:ml-24"
+      >
+        <div className="space-y-0.5 text-sm font-semibold leading-snug text-white/90">
+          <p>OpenVenue</p>
+          <p className="text-blue-300">Event Platform</p>
+        </div>
+
+        <h1 className="text-4xl font-light tracking-tight text-white xl:text-[44px] xl:leading-[1.15]">
+          {heading}
+        </h1>
+
+        <p className="text-sm leading-relaxed text-slate-300">{subtitle}</p>
+      </motion.div>
+    </div>
+  )
+}
+
+function AuthRightHeader() {
+  return (
+    <div className="flex items-center justify-between">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted transition-transform hover:-translate-x-0.5">
+          <ArrowLeft className="h-4 w-4 text-foreground" />
+        </span>
+        <span>Go back</span>
+      </Link>
+      <div className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+        <Globe className="h-3.5 w-3.5" />
+        <span>English</span>
+      </div>
+    </div>
   )
 }
 
@@ -69,9 +180,7 @@ export function LoginPage() {
     try {
       const outcome = await loginWithProvider(provider, rememberMe, redirect)
       if (outcome.status === 'no-account') {
-        toast.info(
-          'No OpenVenue account found for this login. Porting you to Create Account...',
-        )
+        toast.info('No account found yet — continue to create your account.')
         navigate(
           `/signup?reason=no-account&provider=${outcome.provider}&email=${encodeURIComponent(outcome.email)}&redirect=${encodeURIComponent(redirect)}`,
           { replace: true },
@@ -95,104 +204,90 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
-        <Link to="/">
-          <OpenVenueLogo
-            showTagline
-            className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300"
-          />
-        </Link>
-        <div className="space-y-4">
-          <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-            Verified Provider Sign-In
-          </span>
-          <h2 className="text-3xl font-bold leading-tight">
-            Trusted registration passes, schedules, and verified certificates.
-          </h2>
-          <p className="text-sm text-slate-300">
-            Sign in with Google or GitHub. If you don&apos;t have an OpenVenue account yet, we will
-            port you directly to account creation and profile setup.
-          </p>
-        </div>
-        <p className="text-xs text-slate-400">
-          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
-        </p>
-      </div>
+    <div className="flex min-h-screen bg-background">
+      <AuthBrandShowcase
+        heading="One Platform. Every Event."
+        subtitle="Access your event passes, team schedules, interactive venue maps, and verified certificates in one workspace."
+      />
 
-      <div className="flex flex-col items-center justify-center p-4 sm:p-8">
-        <Link to="/" className="mb-6 lg:hidden">
-          <OpenVenueLogo showTagline />
-        </Link>
-        <Card className="w-full max-w-md shadow-md">
-          <CardHeader>
-            <CardTitle className="text-xl">Sign in to OpenVenue</CardTitle>
-            <CardDescription>
-              Use your existing Google or GitHub account to access your workspace.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Button
+      <div className="flex flex-1 flex-col justify-between px-6 py-6 sm:px-12 lg:px-14">
+        <AuthRightHeader />
+
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="mx-auto my-auto w-full max-w-md py-10"
+        >
+          <div className="mb-6 lg:hidden">
+            <OpenVenueLogo showTagline />
+          </div>
+
+          <h2 className="text-3xl font-semibold tracking-tight text-foreground">Sign In</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Welcome back. Choose a provider to continue.
+          </p>
+
+          <div className="mt-7 space-y-3">
+            <p className="text-xs font-semibold text-foreground">Sign in with</p>
+
+            <motion.button
               type="button"
-              variant="outline"
-              size="lg"
-              className="w-full justify-center"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => handleLogin('google')}
               disabled={busyProvider !== null}
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-input bg-card px-5 text-sm font-medium text-foreground shadow-sm transition-colors hover:border-primary/50 hover:bg-accent/50 disabled:opacity-60"
             >
               {busyProvider === 'google' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <GoogleIcon />
               )}
-              Continue with Google
-            </Button>
+              <span>Google</span>
+            </motion.button>
 
-            <Button
+            <motion.button
               type="button"
-              variant="outline"
-              size="lg"
-              className="w-full justify-center"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => handleLogin('github')}
               disabled={busyProvider !== null}
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-input bg-card px-5 text-sm font-medium text-foreground shadow-sm transition-colors hover:border-primary/50 hover:bg-accent/50 disabled:opacity-60"
             >
               {busyProvider === 'github' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Github className="h-4 w-4" />
               )}
-              Continue with GitHub
-            </Button>
+              <span>GitHub</span>
+            </motion.button>
+          </div>
 
-            <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="rounded border-input"
-              />
-              Keep me signed in on this device
-            </label>
+          <label className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="rounded border-input"
+            />
+            Keep me signed in on this device
+          </label>
 
-            <div className="rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">Don&apos;t have an account yet?</p>
-              <p className="mt-0.5">
-                If you try logging in without an OpenVenue account, you will be routed to Create
-                Account to authorize Google or GitHub and complete a quick profile setup.
-              </p>
-            </div>
+          <div className="mt-8 border-t pt-5 text-sm text-muted-foreground">
+            New to OpenVenue?{' '}
+            <Link
+              to={`/signup?redirect=${encodeURIComponent(redirect)}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              Create Account
+            </Link>
+          </div>
+        </motion.div>
 
-            <p className="text-center text-sm text-muted-foreground">
-              New to OpenVenue?{' '}
-              <Link
-                to={`/signup?redirect=${encodeURIComponent(redirect)}`}
-                className="font-medium text-primary hover:underline"
-              >
-                Create an account
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
+        <div className="text-xs text-muted-foreground">
+          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
+        </div>
       </div>
     </div>
   )
@@ -225,7 +320,7 @@ export function SignupPage() {
     try {
       const outcome = await createAccountWithProvider(provider, true, redirect)
       if (outcome.status === 'authenticated') {
-        toast.success('Account ready! Let’s complete a few quick profile questions.')
+        toast.success('Account created!')
         navigate(
           outcome.isNewProfile
             ? `/onboarding?redirect=${encodeURIComponent(redirect)}`
@@ -241,107 +336,111 @@ export function SignupPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-muted/30 lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-slate-900 p-10 text-white lg:flex">
-        <Link to="/">
-          <OpenVenueLogo
-            showTagline
-            className="[&_span]:text-white [&_span.text-muted-foreground]:text-slate-300"
-          />
-        </Link>
-        <div className="space-y-4">
-          <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-            2-Step Account Setup
-          </span>
-          <h2 className="text-3xl font-bold leading-tight">
-            Create your account with Google or GitHub, then answer a few quick questions.
-          </h2>
-          <p className="text-sm text-slate-300">
-            One unified OpenVenue account lets you join hackathons and workshops as a participant
-            or switch workspaces to host your own events.
+    <div className="flex min-h-screen bg-background">
+      <AuthBrandShowcase
+        heading="Create Your Event Pass."
+        subtitle="Join hackathons, technical workshops, and campus festivals—or launch your own event in minutes."
+      />
+
+      <div className="flex flex-1 flex-col justify-between px-6 py-6 sm:px-12 lg:px-14">
+        <AuthRightHeader />
+
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="mx-auto my-auto w-full max-w-md py-10"
+        >
+          <div className="mb-6 lg:hidden">
+            <OpenVenueLogo showTagline />
+          </div>
+
+          <h2 className="text-3xl font-semibold tracking-tight text-foreground">Sign Up</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            You&apos;ll be ready to join or host events as soon as you sign up.
           </p>
-        </div>
-        <p className="text-xs text-slate-400">
-          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
-        </p>
-      </div>
 
-      <div className="flex flex-col items-center justify-center p-4 sm:p-8">
-        <Link to="/" className="mb-6 lg:hidden">
-          <OpenVenueLogo showTagline />
-        </Link>
-        <Card className="w-full max-w-md shadow-md">
-          <CardHeader>
-            <CardTitle className="text-xl">Create your OpenVenue account</CardTitle>
-            <CardDescription>
-              Account creation is verified exclusively via Google or GitHub.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {reason === 'no-account' && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-xs">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <div>
-                  <p className="font-semibold text-foreground">
-                    No OpenVenue account found{attemptedEmail ? ` for ${attemptedEmail}` : ''}
-                  </p>
-                  <p className="mt-0.5 text-muted-foreground">
-                    Authorize with{' '}
-                    <strong className="capitalize">{suggestedProvider || 'Google or GitHub'}</strong>{' '}
-                    below to create your account and answer quick profile questions.
-                  </p>
-                </div>
-              </div>
-            )}
+          {reason === 'no-account' && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/90 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                No account exists yet{attemptedEmail ? ` for ${attemptedEmail}` : ''}. Continue with{' '}
+                <strong className="capitalize">{suggestedProvider || 'Google or GitHub'}</strong> to
+                create your account.
+              </span>
+            </motion.div>
+          )}
 
-            <Button
+          <div className="mt-7 space-y-3">
+            <p className="text-xs font-semibold text-foreground">Sign up with</p>
+
+            <motion.button
               type="button"
-              size="lg"
-              variant={suggestedProvider === 'google' ? 'default' : 'outline'}
-              className="w-full justify-center"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => handleSignup('google')}
               disabled={busyProvider !== null}
+              className={`flex h-11 w-full items-center justify-center gap-2.5 rounded-full border px-5 text-sm font-medium shadow-sm transition-colors disabled:opacity-60 ${
+                suggestedProvider === 'google'
+                  ? 'border-primary bg-primary/10 text-primary hover:bg-primary/15'
+                  : 'border-input bg-card text-foreground hover:border-primary/50 hover:bg-accent/50'
+              }`}
             >
               {busyProvider === 'google' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <GoogleIcon />
               )}
-              Create Account with Google
-            </Button>
+              <span>Google</span>
+            </motion.button>
 
-            <Button
+            <motion.button
               type="button"
-              size="lg"
-              variant={suggestedProvider === 'github' ? 'default' : 'outline'}
-              className="w-full justify-center"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => handleSignup('github')}
               disabled={busyProvider !== null}
+              className={`flex h-11 w-full items-center justify-center gap-2.5 rounded-full border px-5 text-sm font-medium shadow-sm transition-colors disabled:opacity-60 ${
+                suggestedProvider === 'github'
+                  ? 'border-primary bg-primary/10 text-primary hover:bg-primary/15'
+                  : 'border-input bg-card text-foreground hover:border-primary/50 hover:bg-accent/50'
+              }`}
             >
               {busyProvider === 'github' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Github className="h-4 w-4" />
               )}
-              Create Account with GitHub
-            </Button>
+              <span>GitHub</span>
+            </motion.button>
+          </div>
 
-            <p className="text-center text-xs text-muted-foreground">
-              Next step after authorization: quick profile questions (name, college/org,
-              interests).
-            </p>
+          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>Privacy Assurance:</strong> Your account data is protected by Firebase rules and
+              is never shared outside events you join.
+            </span>
+          </div>
 
-            <p className="text-center text-sm text-muted-foreground">
-              Already have an account?{' '}
-              <Link
-                to={`/login?redirect=${encodeURIComponent(redirect)}`}
-                className="font-medium text-primary hover:underline"
-              >
-                Sign in
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
+          <div className="mt-8 border-t pt-5 text-sm text-muted-foreground">
+            Already have an account?{' '}
+            <Link
+              to={`/login?redirect=${encodeURIComponent(redirect)}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+        </motion.div>
+
+        <div className="text-xs text-muted-foreground">
+          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
+        </div>
       </div>
     </div>
   )
@@ -450,7 +549,7 @@ export function OnboardingPage() {
             }),
         onboardingCompleted: true,
       })
-      toast.success('Profile completed! Welcome to OpenVenue.')
+      toast.success('Profile completed!')
       navigate(redirect, { replace: true })
     } catch (err) {
       toast.error((err as Error).message)
@@ -460,239 +559,232 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <div className="mb-6 flex items-center justify-between">
-        <OpenVenueLogo />
-        <Button variant="ghost" size="sm" onClick={() => submitOnboarding(true)} disabled={saving}>
-          Skip optional questions
-        </Button>
-      </div>
+    <div className="flex min-h-screen bg-background">
+      <AuthBrandShowcase
+        heading="Personalize Your Profile."
+        subtitle="Answer a few quick questions so event passes, workshop slots, and certificates are ready for you."
+      />
 
-      <Card className="shadow-md">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <Badge variant="outline">Question {step + 1} of 3</Badge>
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Quick Profile Setup
-            </span>
-          </div>
-          <CardTitle className="mt-2">
-            {step === 0
-              ? 'Who are you and where are you from?'
-              : step === 1
-                ? 'Academic & contact details (optional)'
-                : 'What events interest you most?'}
-          </CardTitle>
-          <CardDescription>
-            {step === 0
-              ? 'Tell us your name and college or organization so event passes auto-fill.'
-              : step === 1
-                ? 'Helps organizers allocate workshop slots and verify student eligibility.'
-                : 'Pick your interests and add optional social links.'}
-          </CardDescription>
-        </CardHeader>
+      <div className="flex flex-1 flex-col justify-between px-6 py-6 sm:px-12 lg:px-14">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">
+            Step {step + 1} of 3
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => submitOnboarding(true)} disabled={saving}>
+            Skip optional
+          </Button>
+        </div>
 
-        <CardContent className="space-y-5">
-          {step === 0 && (
-            <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Full Name *</Label>
-                  <Input
-                    required
-                    value={form.fullName}
-                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                    placeholder="Your full name"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Email (verified via provider)</Label>
-                  <Input disabled value={user?.email || ''} />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>What best describes you?</Label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {ROLE_OPTIONS.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRoleTag(r)}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                        roleTag === r
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'bg-background text-muted-foreground hover:border-primary/40'
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>College / Organization</Label>
-                <Input
-                  value={form.organization}
-                  onChange={(e) => setForm({ ...form, organization: e.target.value })}
-                  placeholder="e.g. Government Polytechnic Mumbai"
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Department / Branch</Label>
-                <Input
-                  value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  placeholder="AIML / CO / IT / Mechanical"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Year of Study / Role</Label>
-                <Input
-                  value={form.yearOfStudy}
-                  onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
-                  placeholder="Second Year / Final Year"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Mobile Number</Label>
-                <Input
-                  value={form.mobile}
-                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                  placeholder="+91 98765 43210"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>City</Label>
-                <Input
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  placeholder="Mumbai"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>State</Label>
-                <Input
-                  value={form.state}
-                  onChange={(e) => setForm({ ...form, state: e.target.value })}
-                  placeholder="Maharashtra"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Country</Label>
-                <Input
-                  value={form.country}
-                  onChange={(e) => setForm({ ...form, country: e.target.value })}
-                  placeholder="India"
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>Select your event interests</Label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {INTEREST_OPTIONS.map((tag) => {
-                    const active = selectedInterests.includes(tag)
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleInterest(tag)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'bg-background text-muted-foreground hover:border-primary/40'
-                        }`}
-                      >
-                        {tag}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Skills (comma-separated)</Label>
-                <Input
-                  value={form.skills}
-                  onChange={(e) => setForm({ ...form, skills: e.target.value })}
-                  placeholder="React, Robotics, Embedded C, Python"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label>GitHub URL</Label>
-                  <Input
-                    value={form.githubUrl}
-                    onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
-                    placeholder="https://github.com/..."
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>LinkedIn URL</Label>
-                  <Input
-                    value={form.linkedinUrl}
-                    onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
-                    placeholder="https://linkedin.com/in/..."
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>Portfolio URL</Label>
-                  <Input
-                    value={form.portfolioUrl}
-                    onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
-                    placeholder="https://..."
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between border-t pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={step === 0}
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
+        <div className="mx-auto my-auto w-full max-w-lg py-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.22 }}
+              className="space-y-5"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight">
+                  {step === 0
+                    ? 'Tell us about yourself'
+                    : step === 1
+                      ? 'Campus & location'
+                      : 'Interests & links'}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {step === 0
+                    ? 'Your name appears on passes and certificates.'
+                    : step === 1
+                      ? 'Optional details for workshop slots and local events.'
+                      : 'Helps tailor event recommendations.'}
+                </p>
+              </div>
 
-            {step < 2 ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  if (step === 0 && !form.fullName.trim()) {
-                    toast.error('Please enter your full name.')
-                    return
-                  }
-                  setStep((s) => s + 1)
-                }}
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => submitOnboarding(false)} disabled={saving}>
-                {saving ? 'Saving...' : 'Complete Profile'}
-                <CheckCircle2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              {step === 0 && (
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Full Name *</Label>
+                      <Input
+                        required
+                        value={form.fullName}
+                        onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                        placeholder="Your full name"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>College / Organization</Label>
+                      <Input
+                        value={form.organization}
+                        onChange={(e) => setForm({ ...form, organization: e.target.value })}
+                        placeholder="e.g. Government Polytechnic Mumbai"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>What best describes you?</Label>
+                    <Select value={roleTag} onChange={(e) => setRoleTag(e.target.value)}>
+                      {ROLE_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {step === 1 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Country</Label>
+                    <Input
+                      value={form.country}
+                      onChange={(e) => setForm({ ...form, country: e.target.value })}
+                      placeholder="India"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>State / Province</Label>
+                    <Input
+                      value={form.state}
+                      onChange={(e) => setForm({ ...form, state: e.target.value })}
+                      placeholder="Maharashtra"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>City</Label>
+                    <Input
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                      placeholder="Mumbai"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Department</Label>
+                    <Input
+                      value={form.department}
+                      onChange={(e) => setForm({ ...form, department: e.target.value })}
+                      placeholder="AIML / CO / IT"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Year of Study</Label>
+                    <Input
+                      value={form.yearOfStudy}
+                      onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
+                      placeholder="Second Year"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Mobile Number</Label>
+                    <Input
+                      value={form.mobile}
+                      onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                      placeholder="+91 98765 43210"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label>Event interests</Label>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {INTEREST_OPTIONS.map((tag) => {
+                        const active = selectedInterests.includes(tag)
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleInterest(tag)}
+                            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                              active
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'bg-background text-muted-foreground hover:border-primary/40'
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Skills (comma-separated)</Label>
+                    <Input
+                      value={form.skills}
+                      onChange={(e) => setForm({ ...form, skills: e.target.value })}
+                      placeholder="React, Robotics, Python"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      value={form.githubUrl}
+                      onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
+                      placeholder="GitHub URL"
+                    />
+                    <Input
+                      value={form.linkedinUrl}
+                      onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                      placeholder="LinkedIn URL"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  <strong>Privacy Assurance:</strong> This data is strictly protected and used only
+                  for events you register for.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={step === 0}
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </Button>
+
+                {step < 2 ? (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (step === 0 && !form.fullName.trim()) {
+                        toast.error('Please enter your full name.')
+                        return
+                      }
+                      setStep((s) => s + 1)
+                    }}
+                  >
+                    Continue
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button type="button" onClick={() => submitOnboarding(false)} disabled={saving}>
+                    {saving ? 'Saving...' : 'Finish Setup'}
+                    <CheckCircle2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        <div className="text-xs text-muted-foreground">
+          Built with love by Harshvardhan Hajgude · Open Source | Free to Use
+        </div>
+      </div>
     </div>
   )
 }
@@ -745,38 +837,36 @@ export function InviteAcceptPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <ShieldCheck className="h-8 w-8 text-primary" />
-          <CardTitle className="mt-2">Event Team Invitation</CardTitle>
-          <CardDescription>
-            Accept your single-use staff invitation to access the organizer workspace.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error ? (
-            <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
-          ) : inviteInfo ? (
-            <div className="rounded-xl border bg-muted/40 p-4 text-sm">
-              <p className="font-semibold">{inviteInfo.eventTitle}</p>
-              <p className="mt-1 text-muted-foreground">Role: {inviteInfo.roleName}</p>
-              {inviteInfo.department && (
-                <p className="text-muted-foreground">Department: {inviteInfo.department}</p>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Loading invitation details...</p>
-          )}
-          <Button
-            className="w-full"
-            onClick={handleAccept}
-            disabled={accepting || !inviteInfo || Boolean(error)}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {accepting ? 'Accepting...' : 'Accept Invitation'}
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-md space-y-4">
+        <ShieldCheck className="h-8 w-8 text-primary" />
+        <div>
+          <h1 className="text-xl font-bold">Event Team Invitation</h1>
+          <p className="text-sm text-muted-foreground">
+            Accept your invitation to access the organizer workspace.
+          </p>
+        </div>
+        {error ? (
+          <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
+        ) : inviteInfo ? (
+          <div className="rounded-xl border bg-muted/40 p-4 text-sm">
+            <p className="font-semibold">{inviteInfo.eventTitle}</p>
+            <p className="mt-1 text-muted-foreground">Role: {inviteInfo.roleName}</p>
+            {inviteInfo.department && (
+              <p className="text-muted-foreground">Department: {inviteInfo.department}</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Loading invitation details...</p>
+        )}
+        <Button
+          className="w-full"
+          onClick={handleAccept}
+          disabled={accepting || !inviteInfo || Boolean(error)}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {accepting ? 'Accepting...' : 'Accept Invitation'}
+        </Button>
+      </div>
     </div>
   )
 }
